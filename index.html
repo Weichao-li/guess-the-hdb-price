@@ -26,6 +26,15 @@
 </header>
 
 <main id="main">
+  <form class="townbar" id="townForm" role="search" hidden>
+    <div class="townbar-in">
+      <label for="townInput">Play flats from</label>
+      <input id="townInput" type="search" list="townList" placeholder="Any town, e.g. Pasir Ris" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-describedby="townMsg">
+      <datalist id="townList"></datalist>
+      <button class="pill go" type="submit">Play</button>
+      <p class="town-msg" id="townMsg" role="status"></p>
+    </div>
+  </form>
   <section class="sheet" id="sheet" aria-labelledby="town" hidden>
     <div class="band" id="band">
       <div class="band-in">
@@ -50,9 +59,12 @@
       </figure>
 
       <section class="nearby" id="nearby" aria-labelledby="nearTitle" hidden>
-        <h2 id="nearTitle">Nearby</h2>
+        <div class="near-head">
+          <h2 id="nearTitle">Nearby</h2>
+          <a class="pill sv" id="streetView" target="_blank" rel="noopener" hidden>See the block on Street View<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4h9v9M16 4 5 15"/></svg></a>
+        </div>
         <ul id="nearList"></ul>
-        <p class="near-note">Straight-line distance from the block.</p>
+        <p class="near-note">Straight-line distance from the block. <span id="photoCredits"></span></p>
       </section>
 
       <div class="facts">

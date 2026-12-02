@@ -31,6 +31,18 @@ button{font:inherit;cursor:pointer}
 .tally{display:flex;gap:18px;font-size:15px;color:#c9d2e3}
 .tally b{color:#fff;font:700 18px var(--display);font-variant-numeric:tabular-nums}
 
+/* town picker */
+.townbar{background:var(--wash);border-bottom:1px solid var(--rule)}
+.townbar-in{max-width:1180px;margin-inline:auto;padding:8px max(var(--gutter),env(safe-area-inset-right,0px)) 8px max(var(--gutter),env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.townbar label{font-weight:600;font-size:15px;color:var(--ink2)}
+.townbar input{font:600 16px var(--text);color:var(--ink);background:var(--paper);border:1.5px solid var(--rule);border-radius:999px;padding:6px 14px;min-height:40px;inline-size:min(100%,240px)}
+.townbar input:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-color:var(--ink)}
+.townbar input::placeholder{color:var(--ink2)}
+.townbar .go{min-height:40px;padding:0 16px;font:700 15px var(--display);background:var(--ink);color:#fff;border-color:var(--ink);cursor:pointer}
+@media(hover:hover){.townbar .go:hover{background:var(--type);border-color:var(--type)}}
+.town-msg{flex-basis:100%;margin:0;font-size:13px;color:var(--ink2)}
+.town-msg:empty{display:none}
+
 /* flat-type band: the brochure's colour code */
 .band{background:var(--type);color:var(--type-ink);transition:background-color .4s}
 .band-in{padding-block:clamp(14px,3vw,34px) clamp(14px,2.6vw,28px);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:16px}
@@ -91,10 +103,18 @@ button{font:inherit;cursor:pointer}
 /* nearby facilities */
 .plan{grid-area:plan}.facts{grid-area:facts}
 .nearby{grid-area:near;align-self:start;max-width:440px}
-.nearby h2{font:700 15px var(--display);letter-spacing:.01em;margin:0 0 8px;color:var(--ink2)}
+.nearby h2{font:700 15px var(--display);letter-spacing:.01em;color:var(--ink2)}
 .nearby ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.nearby li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--paper)}
-.nearby svg{width:22px;height:22px;fill:none;stroke:var(--type);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.nearby li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:6px 12px 6px 6px;border:1px solid var(--rule);border-radius:12px;background:var(--paper)}
+.near-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin-bottom:8px}
+.near-head h2{margin:0}
+.nearby li svg{width:22px;height:22px;fill:none;stroke:var(--type);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.near-icon,.near-photo{display:grid;place-items:center;width:72px;height:54px;border-radius:8px;overflow:hidden;background:color-mix(in oklab,var(--type) 8%,white)}
+.near-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.near-photo:focus-visible{outline-offset:2px}
+.sv{text-decoration:none;color:var(--ink);font-size:13px;display:inline-flex;gap:4px;align-items:center}
+.sv svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+@media(hover:hover){.sv:hover{background:var(--ink);color:#fff}}
 .near-body{display:grid;line-height:1.25}
 .near-body b{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .near-body small{font-size:13px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -196,6 +216,11 @@ input[type=range]:focus-visible{outline:3px solid var(--ink);outline-offset:4px;
   .typed{font-size:32px}
   .step{inline-size:44px;block-size:44px}
   .tally{gap:10px;font-size:14px}
+  .townbar-in{flex-wrap:wrap}
+  .townbar label,.town-msg:not(.err){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .townbar-in{padding-block:6px}
+  .townbar input{inline-size:auto;flex:1;min-height:36px;padding-block:4px}
+  .townbar .go{min-height:36px}
   .mark{font-size:19px}
   .pips{gap:5px}.pips i{width:10px;height:10px}
   .where figcaption{display:none}

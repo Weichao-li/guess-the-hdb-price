@@ -14,7 +14,7 @@ const compact = new Intl.NumberFormat("en-SG", {style: "currency", currency: "SG
 const monthFmt = new Intl.DateTimeFormat("en-SG", {month: "long", year: "numeric"});
 const $ = id => document.getElementById(id);
 
-let flats = [], newestMonth = "", game = null, places = null;
+let flats = [], newestMonth = "", game = null, places = null, townFilter = "";
 
 // Postal district from the first two digits of the postal code (URA's sector table), with its usual areas.
 const DISTRICTS = [
@@ -98,15 +98,18 @@ async function loadPlaces(){
 /* ---------- picking five flats ---------- */
 function rng(seed){ let s = seed >>> 0 || 1; return () => (s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909), ((s ^= s >>> 16) >>> 0) / 4294967296); }
 function pickFive(rand){
+  // Playing one town: draw only its flats, and drop the five-different-towns rule.
+  const pool = townFilter ? flats.filter(f => f.town === townFilter) : flats;
   const out = [], towns = new Set(), types = new Map();
   for (let tries = 0; out.length < ROUNDS && tries < 5000; tries++){
-    const f = flats[Math.floor(rand() * flats.length)];
-    if (towns.has(f.town) || (types.get(f.type) || 0) >= 2) continue;   // five towns, a mix of flat types
+    const f = pool[Math.floor(rand() * pool.length)];
+    if ((!townFilter && towns.has(f.town)) || (types.get(f.type) || 0) >= 2) continue;   // a mix of towns and flat types
     if (f.type === "1 ROOM" || f.type === "MULTI-GENERATION"){ if (rand() > .3) continue; }
     out.push(f); towns.add(f.town); types.set(f.type, (types.get(f.type) || 0) + 1);
   }
   // Thin data: relax the variety rules rather than start a short game.
-  while (out.length < ROUNDS){ const f = flats[Math.floor(rand() * flats.length)]; if (!out.includes(f)) out.push(f); }
+  for (let tries = 0; out.length < ROUNDS && tries < 5000; tries++){ const f = pool[Math.floor(rand() * pool.length)]; if (!out.includes(f)) out.push(f); }
+  while (out.length < ROUNDS) out.push(pool[out.length % pool.length]);
   return out;
 }
 
@@ -277,10 +280,22 @@ const ICONS = {
   hawker: '<path d="M3 10h14a7 6 0 0 1-14 0z"/><path d="M7.5 7c0-1.5 1.5-1.5 1.5-3M11.5 7c0-1.5 1.5-1.5 1.5-3"/>'
 };
 const distText = m => m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`;
+const photoUrl = file => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=240`;
+const photoPage = file => `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file.replaceAll(" ", "_"))}`;
 function renderNearby(hit){
-  const F = places.facilities, item = (icon, name, dist, sub) => {
-    const li = document.createElement("li");
-    li.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true">${ICONS[icon]}</svg>`;
+  const F = places.facilities, P = places.photos || {}, credits = [];
+  const item = (kind, idx, name, dist, sub) => {
+    const li = document.createElement("li"), photo = (P[kind] || [])[idx];
+    if (photo){
+      // A photo from Wikimedia Commons, linked to its file page; author and licence go in the credit line.
+      const [file, author, licence] = photo;
+      const a = Object.assign(document.createElement("a"), {href: photoPage(file), target: "_blank", rel: "noopener", className: "near-photo"});
+      a.append(Object.assign(document.createElement("img"), {src: photoUrl(file), alt: `Photo of ${name}`, loading: "lazy", decoding: "async", width: 72, height: 54}));
+      li.append(a);
+      credits.push(`${name}: ${author || "unknown author"}, ${licence}`);
+    } else {
+      li.insertAdjacentHTML("beforeend", `<span class="near-icon"><svg viewBox="0 0 20 20" aria-hidden="true">${ICONS[kind]}</svg></span>`);
+    }
     const body = document.createElement("span"); body.className = "near-body";
     body.append(Object.assign(document.createElement("b"), {textContent: name}));
     if (sub) body.append(Object.assign(document.createElement("small"), {textContent: sub}));
@@ -289,10 +304,15 @@ function renderNearby(hit){
   };
   const n = hit[14], school = F.school[hit[12]].replace(/ Primary School$/i, " Primary");
   $("nearList").replaceChildren(
-    item("mrt", F.mrt[hit[6]], distText(hit[7])),
-    item("school", school, distText(hit[13]), n ? `${n} primary school${n === 1 ? "" : "s"} within 1 km` : "No primary school within 1 km"),
-    item("mall", F.mall[hit[8]], distText(hit[9])),
-    item("hawker", F.hawker[hit[10]], distText(hit[11])));
+    item("mrt", hit[6], F.mrt[hit[6]], distText(hit[7])),
+    item("school", hit[12], school, distText(hit[13]), n ? `${n} primary school${n === 1 ? "" : "s"} within 1 km` : "No primary school within 1 km"),
+    item("mall", hit[8], F.mall[hit[8]], distText(hit[9])),
+    item("hawker", hit[10], F.hawker[hit[10]], distText(hit[11])));
+  $("photoCredits").textContent = credits.length ? `Photos from Wikimedia Commons. ${credits.join("; ")}.` : "";
+  // Google Street View at the block (a plain Maps URL: no API key, opens in Google Maps).
+  const m = places.map, lon = hit[1] / (m.cos * m.k) + m.lon0, lat = m.lat1 - hit[2] / m.k;
+  $("streetView").href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lon.toFixed(6)}`;
+  $("streetView").hidden = !m.k;
   $("nearby").hidden = false;
 }
 
@@ -468,11 +488,53 @@ function newGame(){
   showRound();
 }
 
+/* ---------- play one town ---------- */
+const slug = t => t.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
+function townsList(){ return [...new Set(flats.map(f => f.town))].sort(); }
+// Match what the player typed to a town: exact name first, then a town that starts with it, then one that contains it.
+function findTown(text){
+  const q = text.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!q || q === "all of singapore" || q === "all") return "";
+  const towns = townsList(), name = t => title(t).toLowerCase();
+  return towns.find(t => name(t) === q || slug(t) === slug(q)) || towns.find(t => name(t).startsWith(q)) || towns.find(t => name(t).includes(q)) || null;
+}
+function setTown(town, {announce = true} = {}){
+  townFilter = town;
+  const url = new URL(location.href);
+  if (town) url.searchParams.set("town", slug(town)); else url.searchParams.delete("town");
+  history.replaceState(null, "", url);
+  $("townInput").value = town ? title(town) : "";
+  const count = town ? flats.filter(f => f.town === town).length : flats.length;
+  $("townMsg").classList.remove("err");
+  $("townMsg").textContent = announce ? (town ? `Five flats from ${title(town)}, out of ${count.toLocaleString("en-SG")} sales there.` : "Five flats from all over Singapore.") : "";
+}
+function initTownPicker(){
+  $("townList").replaceChildren(...townsList().map(t => Object.assign(document.createElement("option"), {value: title(t)})));
+  const fromUrl = new URLSearchParams(location.search).get("town");
+  const start = fromUrl ? townsList().find(t => slug(t) === slug(fromUrl)) : "";
+  setTown(start || "", {announce: false});
+  if (fromUrl && !start) $("townMsg").classList.add("err"), $("townMsg").textContent = `No HDB town called "${fromUrl}", so these five are from all over Singapore.`;
+  $("townForm").hidden = false;
+  $("townForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const t = findTown($("townInput").value);
+    if (t === null){ $("townMsg").classList.add("err"); $("townMsg").textContent = `No HDB town matches "${$("townInput").value.trim()}". Try Pasir Ris, Tampines or Toa Payoh.`; return; }
+    setTown(t);
+    newGame();
+  });
+  // Picking a suggestion from the list starts straight away; part of a name waits for Play, so a stray blur can't end a game.
+  $("townInput").addEventListener("change", () => {
+    const v = $("townInput").value.trim().toLowerCase(), t = townsList().find(x => title(x).toLowerCase() === v);
+    if (t && t !== townFilter) $("townForm").requestSubmit();
+  });
+}
+
 /* ---------- copy score (Async Clipboard, visible + announced feedback) ---------- */
 let bubbleTimer;
 async function copyScore(){
   const lines = game.done.map(d => { const p = Math.round(Math.abs(d.err) * 100); return p === 0 ? "0%" : `${d.err > 0 ? "+" : "−"}${p}%`; }).join("  ");
-  const text = `Guess The HDB Price: ${game.score.toLocaleString("en-SG")}/5,000\n${lines}\n${location.origin}${location.pathname}`;
+  const where = townFilter ? ` (${title(townFilter)})` : "";
+  const text = `Guess The HDB Price${where}: ${game.score.toLocaleString("en-SG")}/5,000\n${lines}\n${location.origin}${location.pathname}${location.search}`;
   let ok = true;
   try { await navigator.clipboard.writeText(text); } catch (e) { ok = false; }
   const b = $("bubble"); b.textContent = ok ? "Copied" : "Couldn't copy";
@@ -501,7 +563,7 @@ function init(){
   const ro = new ResizeObserver(drawChart); ro.observe($("chart"));
 
   loadPlaces();
-  loadData().then(() => { newGame(); mergeLive(); }).catch(() => {
+  loadData().then(() => { initTownPicker(); newGame(); mergeLive(); }).catch(() => {
     $("loadMsg").textContent = "Couldn't load the sales data. Check your connection and reload the page.";
     document.querySelector(".load-title").textContent = "The brochure didn't arrive.";
   });

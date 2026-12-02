@@ -13,6 +13,10 @@ OpenStreetMap (ODbL, (c) OpenStreetMap contributors) through the Overpass API, b
 has no malls dataset. Stations still under construction or only proposed are left out. Distances
 are straight-line distances from the block's footprint centre, not walking routes.
 
+Facility photos come from Wikimedia Commons: the image on the place's Wikidata item (from its OSM
+"wikidata" tag), or else a Commons file whose title starts with the place's exact name and which is
+geotagged within 1.5 km of it. Each photo keeps its author and licence for the credit line.
+
 For each block "BLK|STREET" the output holds: postal code, map x, map y, planning area index,
 year completed, highest floor, then for MRT/LRT, mall, hawker centre and primary school the index
 of the nearest one (into "facilities") and its distance in metres, then the number of primary
@@ -21,9 +25,11 @@ schools within 1 km. The game derives the postal district from the postal code.
 Run: python tools/build_places.py   (re-run by .github/workflows/pages.yml every week)
 """
 import csv
+import html
 import io
 import json
 import math
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -80,6 +86,82 @@ def overpass(tries=5):
             print(f"overpass: {e}, retrying")
         time.sleep(30 * (i + 1))
     raise RuntimeError("could not reach the Overpass API")
+
+
+FAILED = []      # wiki lookups that gave up; if any did, last run's photos fill the gaps
+
+
+def clean_author(raw):
+    """Commons' Artist field, reduced to a name for the credit line."""
+    a = html.unescape(re.sub(r"<[^>]+>", "", raw)).strip()
+    a = re.sub(r"^No machine-readable author provided\.\s*(.+?) assumed.*$", r"\1", a)
+    a = re.sub(r"^(Photograph by|Photo by)\s+", "", a, flags=re.I)
+    a = re.sub(r"\s*\((talk|www\.[^)]*)\)\.?$", "", a)
+    a = re.sub(r"^User:", "", a).rstrip(".").strip()
+    return a[:60]
+
+
+UA = {"User-Agent": "guess-the-hdb-price-data/1.0 (https://github.com/Weichao-li/guess-the-hdb-price)"}
+
+
+def wiki_api(url, params, tries=4):
+    q = url + "?" + urllib.parse.urlencode({**params, "format": "json", "formatversion": "2"})
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(q, headers=UA), timeout=60) as r:
+                return json.load(r)
+        except Exception as e:
+            print(f"wiki api: {e}, retrying")
+            time.sleep(5 * (i + 1))
+    FAILED.append(params.get("action"))
+    return {}
+
+
+def find_photos(wanted):
+    """wanted: {(kind, name): (qid or None, lon, lat)} -> {(kind, name): [file, author, licence]}"""
+    files = {}
+    qids = {key: v[0] for key, v in wanted.items() if v[0]}
+    ids = sorted(set(qids.values()))
+    p18 = {}
+    for i in range(0, len(ids), 50):
+        ents = wiki_api("https://www.wikidata.org/w/api.php", {"action": "wbgetentities", "ids": "|".join(ids[i:i + 50]), "props": "claims"}).get("entities", {})
+        for qid, ent in ents.items():
+            claim = (ent.get("claims") or {}).get("P18")
+            if claim:
+                p18[qid] = claim[0]["mainsnak"].get("datavalue", {}).get("value")
+        time.sleep(1)
+    for key, (qid, lon, lat) in wanted.items():
+        if qid and p18.get(qid):
+            files[key] = p18[qid]
+            continue
+        name = key[1].removesuffix(" MRT").removesuffix(" LRT")
+        # A bare station name ("Bedok") also starts other places' photos, so a station photo must say so.
+        tail = r"\s+(mrt|lrt|station)\b" if key[0] == "mrt" else ""
+        res = wiki_api("https://commons.wikimedia.org/w/api.php", {"action": "query", "generator": "search", "gsrsearch": f'intitle:"{name}" filetype:bitmap',
+                                                                   "gsrnamespace": 6, "gsrlimit": 10, "prop": "coordinates"})
+        for page in (res.get("query") or {}).get("pages", []):
+            c = (page.get("coordinates") or [None])[0]
+            title = re.sub(r"^(file:)?(the )?", "", page["title"].lower())
+            if re.match(r"([a-z]{2}\d+\s+)?" + re.escape(name.lower()) + tail, title) and c and math.hypot((c["lon"] - lon) * 111_320, (c["lat"] - lat) * 110_570) < 1500:
+                files[key] = page["title"].removeprefix("File:")
+                break
+        time.sleep(.3)
+    # Author and licence for each file, for the credit line.
+    out, titles = {}, sorted(set(files.values()))
+    meta = {}
+    for i in range(0, len(titles), 50):
+        res = wiki_api("https://commons.wikimedia.org/w/api.php", {"action": "query", "titles": "|".join("File:" + t for t in titles[i:i + 50]),
+                                                                   "prop": "imageinfo", "iiprop": "extmetadata", "iiextmetadatafilter": "Artist|LicenseShortName"})
+        for page in (res.get("query") or {}).get("pages", []):
+            info = (page.get("imageinfo") or [{}])[0].get("extmetadata", {})
+            artist = clean_author(info.get("Artist", {}).get("value", ""))
+            meta[page["title"].removeprefix("File:").replace("_", " ")] = [artist, info.get("LicenseShortName", {}).get("value", "")]
+        time.sleep(1)
+    for key, f in files.items():
+        f = f.replace("_", " ")
+        if f in meta and meta[f][1]:              # no licence on record: leave the photo out
+            out[key] = [f] + meta[f]
+    return out
 
 
 def facility_kind(t):
@@ -170,7 +252,7 @@ def main():
     # --- facilities: OSM points inside Singapore (the bounding box also takes in Johor and Batam) ---
     names = {k: [] for k in ("mrt", "mall", "hawker", "school")}
     points = {k: [] for k in names}
-    seen = set()
+    seen, wanted = set(), {}
     for e in osm:
         t = e.get("tags", {})
         kind = facility_kind(t)
@@ -188,10 +270,24 @@ def main():
         seen.add((kind, name, round(x), round(y)))
         if name not in names[kind]:
             names[kind].append(name)
+            wanted[(kind, name)] = (t.get("wikidata"), lon, lat)
+        elif t.get("wikidata") and not wanted[(kind, name)][0]:
+            wanted[(kind, name)] = (t.get("wikidata"), lon, lat)
         points[kind].append((names[kind].index(name), x, y))
     counts = {k: len(v) for k, v in names.items()}
     if counts["mrt"] < 120 or counts["school"] < 100 or counts["mall"] < 80 or counts["hawker"] < 50:
         raise SystemExit(f"refusing to write: too few facilities from OpenStreetMap {counts}")
+    photos = find_photos(wanted)
+    if FAILED and OUT.exists():
+        # Wikimedia was unreachable for part of the run: keep last run's photo for any place that lost one.
+        old = json.loads(OUT.read_text(encoding="utf-8"))
+        for k, lst in (old.get("photos") or {}).items():
+            for n, p in zip(old["facilities"].get(k, []), lst):
+                if p and (k, n) in wanted and (k, n) not in photos:
+                    photos[(k, n)] = p
+        print(f"wiki lookups failed {len(FAILED)} times; reused last run's photos where missing")
+    photo_lists = {k: [photos.get((k, n)) or 0 for n in v] for k, v in names.items()}
+    print("photos found:", {k: sum(1 for x in v if x) for k, v in photo_lists.items()})
     m_per_unit = 111_320 / K
 
     def nearby(x, y):
@@ -257,10 +353,12 @@ def main():
     payload = {
         "source": f"data.gov.sg datasets {AREAS}, {BUILDINGS}, {PROPERTY}",
         "fetched": date.today().isoformat(),
-        "map": {"w": W, "h": H, "areas": areas},
+        "map": {"w": W, "h": H, "areas": areas, "lon0": LON0, "lat1": LAT1, "k": K, "cos": math.cos(math.radians(1.35))},
         "columns": ["postal", "x", "y", "area", "year_completed", "max_floor", "mrt", "mrt_m", "mall", "mall_m",
                     "hawker", "hawker_m", "school", "school_m", "schools_1km"],
         "facilities": names,
+        "photos": photo_lists,
+        "photos_source": "Wikimedia Commons; each photo lists its author and licence",
         "facilities_source": "OpenStreetMap contributors (ODbL), via the Overpass API",
         "addr": addr,
     }
