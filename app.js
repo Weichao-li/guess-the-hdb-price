@@ -311,7 +311,7 @@ function initViewer(){
     const r = v.getBoundingClientRect();
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) v.close();
   });
-  v.addEventListener("close", () => $("viewerMedia").replaceChildren());   // stop the iframe or big image
+  v.addEventListener("close", () => { if (!v.open) $("viewerMedia").replaceChildren(); });   // stop the iframe or big image
   $("streetView").addEventListener("click", showStreetView);
 }
 const photoPage = file => `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file.replaceAll(" ", "_"))}`;
