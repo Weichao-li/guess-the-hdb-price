@@ -4,276 +4,375 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Which One Lah?</title>
-<meta name="description" content="A higher-or-lower game played on live Singapore data: temperature, humidity, wind, haze and free taxis, right now.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<meta name="description" content="A higher-or-lower game on live Singapore data: temperature, humidity, wind, haze and free taxis, right now.">
+<meta name="theme-color" content="#f6f4ef">
+<link rel="preload" href="assets/fonts/anton-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-/* VOICE occasion: a quick pub-quiz game about the island you're standing on
-   IDEA a hawker-centre game show: two contestants, one live number each, you call it
-   PICTURE Singapore drawn from every free taxi's live position, the two contestants pinned on it
-   COLOUR pandan green ground, chilli red for A, kaya yellow for B, white cards
-   TYPE Archivo Black + Archivo
-   LAYOUT laptop: game column left, taxi map right; phone: score, question, cards, map */
-:root{--bg:#0e5236;--bg2:#0a3f29;--ink:#fff;--soft:#cfe6d9;--a:#ff4d3d;--b:#ffc928;--card:#fff;--cardink:#13261d;--ok:#7dffb0;--bad:#ff8a7d}
+@font-face{font-family:"Anton";font-style:normal;font-weight:400;font-display:swap;src:url("assets/fonts/anton-400-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Anton";font-style:normal;font-weight:400;font-display:swap;src:url("assets/fonts/anton-400-latin-ext.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C4,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Figtree";font-style:normal;font-weight:300 900;font-display:swap;src:url("assets/fonts/figtree-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Figtree";font-style:normal;font-weight:300 900;font-display:swap;src:url("assets/fonts/figtree-latin-ext.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C4,U+2C60-2C7F,U+A720-A7FF}
+
+:root{
+  color-scheme:light;
+  --marble:#f6f4ef;--vein:#c9c4ba;--porcelain:#fffdf8;--ink:#1b1715;--ink2:#5a524c;
+  --red:#c8201f;--red-ink:#a3161a;--leaf:#2f7a3a;--paper:#e9e4d8;--paper-ink:#2a2622;
+  --seg:#ff4a3a;--seg-off:#3b1815;--panel:#151110;
+  --display:"Anton","Arial Narrow",sans-serif;--text:"Figtree",system-ui,sans-serif;
+  --shadow:0 10px 24px -10px rgb(60 40 20 / .35),0 2px 4px rgb(60 40 20 / .12);
+}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
-.wrap{max-width:1240px;margin:0 auto;padding-block:clamp(16px,3vw,36px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
-header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
-h1{font:400 clamp(34px,5vw,56px)/1 "Archivo Black",Archivo,sans-serif;letter-spacing:-.02em;margin:0}
-h1 span{color:var(--b)}
-.tag{color:var(--soft);margin:.4em 0 0;max-width:40ch}
-.score{display:flex;gap:10px}
-.pill{background:var(--bg2);border-radius:12px;padding:8px 14px;text-align:center;min-width:84px}
-.pill b{display:block;font:400 28px/1.1 "Archivo Black",sans-serif;font-variant-numeric:tabular-nums}
-.pill small{color:var(--soft);font-size:13px}
-.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,3vw,40px);margin-top:clamp(18px,3vw,32px);align-items:start}
-.q{font:400 clamp(24px,3vw,34px)/1.1 "Archivo Black",sans-serif;margin:0 0 4px;letter-spacing:-.01em}
-.qsub{color:var(--soft);margin:0 0 16px;font-size:15px;min-height:1.5em}
-.cards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;position:relative}
-.vs{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font:400 15px "Archivo Black",sans-serif;z-index:1;pointer-events:none}
-.card{appearance:none;border:0;text-align:left;font:inherit;cursor:pointer;background:var(--card);color:var(--cardink);border-radius:18px;padding:16px 18px 18px;min-height:190px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;position:relative;overflow:hidden;transition:transform .15s}
-.card:hover:not(:disabled){transform:translateY(-3px)}
-.card:focus-visible{outline:4px solid var(--b);outline-offset:3px}
-.card:disabled{cursor:default}
-.card .who{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;font:400 16px "Archivo Black",sans-serif;color:#fff}
-#cA .who{background:var(--a)}#cB .who{background:var(--b);color:var(--cardink)}
-.card .name{font-weight:800;font-size:clamp(18px,2.2vw,22px);line-height:1.15;overflow-wrap:anywhere}
-.card .val{font:400 clamp(34px,4.6vw,48px)/1 "Archivo Black",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
-.card .val small{font:600 15px Archivo,sans-serif;margin-left:4px}
-.card .hint{font-size:14px;color:#55665d}
-.card.win{box-shadow:inset 0 0 0 5px var(--ok)}
-.card.lose{opacity:.72}
-.card .mark{position:absolute;right:14px;top:12px;font:400 15px "Archivo Black",sans-serif;padding:3px 10px;border-radius:99px}
-.card.win .mark{background:#13261d;color:var(--ok)}
-.result{margin-top:16px;min-height:112px}
-.verdict{font:400 22px/1.2 "Archivo Black",sans-serif;margin:0}
-.verdict.ok{color:var(--ok)}.verdict.bad{color:var(--bad)}
-.quip{margin:6px 0 12px;color:var(--soft)}
+html{scrollbar-color:var(--vein) var(--marble)}
+body{margin:0;background:var(--marble);color:var(--ink);font:17px/1.5 var(--text);font-size-adjust:from-font;overflow-x:clip;min-height:100svh}
+::selection{background:var(--red);color:#fff}
+.veins{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.wrap{max-width:1200px;margin:0 auto;padding-block:clamp(16px,3vw,32px) 48px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+
+/* drinks-stall signboard */
+.board{display:flex;justify-content:space-between;align-items:center;gap:16px 24px;flex-wrap:wrap;background:var(--porcelain);border-radius:14px;padding:14px clamp(16px,2.4vw,28px);box-shadow:var(--shadow)}
+h1{font:400 clamp(38px,6vw,64px)/.95 var(--display);color:var(--red);margin:0;letter-spacing:-.01em;text-transform:uppercase}
+.board>div:first-child{flex:1 1 280px}
+.board p{margin:4px 0 0;color:var(--ink2);font-size:15px;max-width:60ch;text-wrap:pretty}
+.queue{display:flex;gap:10px;background:var(--panel);border-radius:12px;padding:10px 14px}
+.qn{display:grid;justify-items:center;gap:2px}
+.qn svg{height:42px;width:auto;display:block}
+.qn span{font:600 12px var(--text);color:#d9cfc7;letter-spacing:.02em}
+
+.stage{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);margin-top:clamp(20px,3.5vw,40px);align-items:start}
+.q{font:400 clamp(30px,4.4vw,50px)/1.02 var(--display);margin:0;letter-spacing:-.005em;text-wrap:balance}
+.qsub{margin:6px 0 0;color:var(--ink2);font-size:16px;min-height:1.5em}
+
+/* two bowls on the table */
+.table{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:clamp(6px,1.4vw,16px);margin-top:clamp(16px,2.6vw,28px)}
+.or{font:400 clamp(18px,2.4vw,24px) var(--display);color:var(--ink2);text-transform:uppercase}
+.bowl{appearance:none;font:inherit;color:inherit;cursor:pointer;position:relative;aspect-ratio:1;width:100%;max-width:min(300px,40svh);justify-self:center;border-radius:50%;border:clamp(7px,1.3vw,11px) solid var(--rim);background:radial-gradient(circle at 50% 45%,#fff 0 55%,#f3efe6 100%);box-shadow:var(--shadow),inset 0 0 0 3px var(--porcelain),inset 0 0 0 5px var(--rim);display:grid;place-content:center;justify-items:center;text-align:center;padding:16%;gap:4px}
+#bA{--rim:var(--red)}#bB{--rim:var(--leaf)}
+.bowl .who{font:400 15px/1 var(--display);color:var(--rim);text-transform:uppercase;letter-spacing:.04em}
+.bowl .name{font-weight:750;font-size:clamp(14px,1.7vw,18px);line-height:1.15;overflow-wrap:normal;hyphens:auto;text-wrap:balance}
+.bowl .val{font:400 clamp(30px,5vw,56px)/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
+.bowl .val small{font:700 .38em var(--text);margin-left:2px;color:var(--ink2)}
+.bowl:focus-visible{outline:3px solid var(--ink);outline-offset:6px}
+.bowl:disabled{cursor:default}
+.bowl.lose .val,.bowl.lose .name{color:var(--ink2)}
+.chop{position:absolute;right:2%;top:2%;width:34%;aspect-ratio:1;border-radius:50%;border:3px solid var(--red);color:var(--red);display:grid;place-items:center;font:400 clamp(11px,1.4vw,15px)/1 var(--display);text-transform:uppercase;transform:rotate(-14deg);background:rgb(255 253 248 / .9);opacity:0}
+.bowl.win .chop{opacity:1}
+@media(hover:hover){.bowl:not(:disabled):hover{transform:translateY(-3px)}}
+
+.result{margin-top:clamp(16px,2.4vw,26px);min-height:150px}
+.verdict{font:400 clamp(22px,2.6vw,28px)/1.1 var(--display);margin:0;text-transform:uppercase}
+.verdict.ok{color:var(--leaf)}.verdict.bad{color:var(--red-ink)}
+.detail{margin:8px 0 0;max-width:60ch}
+.quip{margin:4px 0 14px;color:var(--ink2)}
 .btns{display:flex;gap:10px;flex-wrap:wrap}
-button.go{font:400 17px "Archivo Black",sans-serif;min-height:48px;padding:0 22px;border-radius:99px;border:0;background:var(--b);color:var(--cardink);cursor:pointer}
-button.go.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--soft)}
-button.go:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.map{background:var(--bg2);border-radius:20px;padding:10px;position:relative}
-.map svg{display:block;width:100%;height:auto}
-.map .cap{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--soft);padding:4px 8px 2px}
-.map text{font:600 14px Archivo,sans-serif;paint-order:stroke;stroke:var(--bg2);stroke-width:4px;fill:#fff}
-.how{margin-top:clamp(24px,4vw,44px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:18px;color:var(--soft);font-size:15px}
-.how h2{font:400 17px "Archivo Black",sans-serif;color:var(--ink);margin:0 0 4px}
-.how p{margin:0}
-.how a{color:var(--b)}
-.err{background:var(--bg2);border-radius:14px;padding:16px;margin-top:12px}
-@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:420px){.card{min-height:170px;padding:14px}.vs{width:38px;height:38px;font-size:13px}}
-@media(prefers-reduced-motion:reduce){.card{transition:none}}
+.go{font:400 19px var(--display);text-transform:uppercase;letter-spacing:.02em;min-height:48px;padding:0 26px;border-radius:999px;border:2px solid var(--red);background:var(--red);color:#fff;cursor:pointer}
+.go.alt{background:transparent;color:var(--red-ink)}
+.go:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.go:disabled{opacity:.6;cursor:progress}
+@media(hover:hover){.go:not(:disabled):hover{background:var(--red-ink);border-color:var(--red-ink);color:#fff}}
+.keys{font-size:14px;color:var(--ink2);margin:14px 0 0}
+kbd{font:600 13px var(--text);border:1px solid var(--vein);border-bottom-width:2px;border-radius:5px;padding:0 6px;background:var(--porcelain)}
+
+/* newsprint placemat */
+.mat{margin:0;background:var(--paper);color:var(--paper-ink);border-radius:4px;padding:14px 14px 12px;box-shadow:var(--shadow);transform:rotate(-1.2deg)}
+.mat header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;border-bottom:2px solid var(--paper-ink);padding-bottom:6px}
+.mat h2{font:400 22px/1 var(--display);text-transform:uppercase;margin:0}
+.mat header span{font-size:13px}
+.mat svg{display:block;width:100%;height:auto;margin-top:8px}
+.mat figcaption{font-size:13px;margin-top:6px;border-top:1px solid var(--paper-ink);padding-top:6px}
+.pin text{font-family:var(--display);text-anchor:middle;dominant-baseline:central}
+
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:20px 36px;margin-top:clamp(36px,6vw,64px);padding-top:24px;border-top:1px solid var(--vein)}
+.how h2{font:400 20px var(--display);text-transform:uppercase;margin:0 0 4px}
+.how p{margin:0;font-size:15px;color:var(--ink2);max-width:60ch}
+.how a{color:var(--red-ink);text-underline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+@media(prefers-reduced-motion:no-preference){
+  .bowl{transition:transform .25s cubic-bezier(.16,1,.3,1)}
+  .bowl.win .chop{animation:chop .42s cubic-bezier(.16,1,.3,1)}
+  @keyframes chop{from{opacity:0;transform:rotate(-14deg) scale(1.8)}to{opacity:1;transform:rotate(-14deg) scale(1)}}
+}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}.mat{transform:rotate(-.6deg)}}
+@media(max-width:520px){.board{padding:12px 14px}.qn svg{height:32px}.bowl{padding:15%}.result{min-height:0}.keys{display:none}}
 </style>
 </head>
 <body>
+<svg class="veins" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+  <g fill="none" stroke="var(--vein)" stroke-linecap="round" opacity=".55">
+    <path d="M-20 140C160 120 240 210 380 190S600 90 760 150 980 260 1040 230" stroke-width="1.4"/>
+    <path d="M380 190c40 60 20 130 90 170s160 30 210 110" stroke-width=".8"/>
+    <path d="M-30 620C120 560 260 640 420 600S700 470 860 540 1000 640 1040 610" stroke-width="1.2"/>
+    <path d="M420 600c-30 70 10 150-40 220s-130 90-160 200" stroke-width=".7"/>
+    <path d="M700 -20c-20 120 60 200 30 320s-120 160-90 260" stroke-width=".6"/>
+    <path d="M60 880c140-40 220 20 330-10s200-90 330-40 220 60 300 40" stroke-width="1"/>
+  </g>
+</svg>
 <div class="wrap">
-  <header>
+  <header class="board">
     <div>
-      <h1>Which One <span>Lah?</span></h1>
-      <p class="tag">Two places in Singapore, one live number each. Pick the higher one before the data changes.</p>
+      <h1>Which One Lah?</h1>
+      <p>Two places in Singapore, one live reading each. Call the higher one.</p>
     </div>
-    <div class="score" aria-live="polite">
-      <div class="pill"><b id="streak">0</b><small>Streak</small></div>
-      <div class="pill"><b id="best">0</b><small>Best</small></div>
+    <div class="queue" role="group" aria-label="Score">
+      <div class="qn"><svg id="segStreak" viewBox="0 0 40 22" role="img" aria-label="Streak 0"></svg><span>Streak</span></div>
+      <div class="qn"><svg id="segBest" viewBox="0 0 40 22" role="img" aria-label="Best 0"></svg><span>Best</span></div>
     </div>
   </header>
 
   <main class="stage">
-    <section>
-      <h2 class="q" id="q">Warming up the sensors…</h2>
-      <p class="qsub" id="qsub"></p>
-      <div class="cards">
-        <button class="card" id="cA" disabled><span class="who">A</span><span class="name" id="nA">&nbsp;</span><span class="val" id="vA">?</span><span class="mark"></span></button>
-        <div class="vs" aria-hidden="true">VS</div>
-        <button class="card" id="cB" disabled><span class="who">B</span><span class="name" id="nB">&nbsp;</span><span class="val" id="vB">?</span><span class="mark"></span></button>
+    <section aria-labelledby="q">
+      <h2 class="q" id="q">Pouring the first round…</h2>
+      <p class="qsub" id="qsub">Fetching live readings from data.gov.sg</p>
+      <div class="table">
+        <button class="bowl" id="bA" disabled><span class="who">A</span><span class="name" id="nA"></span><span class="val" id="vA">?</span><span class="chop" aria-hidden="true"></span></button>
+        <span class="or" aria-hidden="true">or</span>
+        <button class="bowl" id="bB" disabled><span class="who">B</span><span class="name" id="nB"></span><span class="val" id="vB">?</span><span class="chop" aria-hidden="true"></span></button>
       </div>
-      <div class="result" aria-live="polite">
+      <div class="result">
         <p class="verdict" id="verdict"></p>
+        <p class="detail" id="detail"></p>
         <p class="quip" id="quip"></p>
         <div class="btns" id="btns"></div>
+        <p class="keys">Keys: <kbd>A</kbd> / <kbd>←</kbd> and <kbd>B</kbd> / <kbd>→</kbd> to pick, <kbd>Enter</kbd> for the next round.</p>
       </div>
     </section>
-    <figure class="map" style="margin:0">
-      <svg id="map" viewBox="0 0 900 560" role="img" aria-label="Map of Singapore drawn from live taxi positions, with the two contestants marked"></svg>
-      <figcaption class="cap"><span id="taxiN">Loading taxis…</span><span id="asof"></span></figcaption>
+
+    <figure class="mat">
+      <header><h2>Taxi Times</h2><span id="asof">Today</span></header>
+      <svg id="map" viewBox="0 0 900 540" role="img" aria-label="Map of Singapore drawn from the live positions of available taxis, with places A and B marked"></svg>
+      <figcaption id="taxiN">Every dot is a taxi free for hire right now.</figcaption>
     </figure>
   </main>
 
   <section class="how">
-    <div><h2>How to play</h2><p>Tap the place you think scores higher. Get it right and your streak grows; the pairs get closer the longer you last. One wrong call ends the run.</p></div>
-    <div><h2>It's all live</h2><p>Every number comes from government sensors a few minutes ago: 17 weather stations, five air-quality regions and every available taxi in the city.</p></div>
-    <div><h2>Data</h2><p><a href="https://data.gov.sg/">data.gov.sg</a> real-time APIs: air temperature, relative humidity, wind speed, PM2.5 and taxi availability. No account or key needed.</p></div>
+    <div><h2>How to play</h2><p>Tap the bowl you think reads higher. Right, and your streak climbs and the next pair gets closer. One wrong call and you start over.</p></div>
+    <div><h2>All of it is live</h2><p>Readings come from government sensors minutes ago: about 17 weather stations, five air-quality regions and every taxi available for hire.</p></div>
+    <div><h2>Where the numbers come from</h2><p><a href="https://data.gov.sg/">data.gov.sg</a> real-time APIs for air temperature, humidity, wind speed, PM2.5 and taxi availability. No account or key needed. <a href="https://github.com/Weichao-li/which-one-lah">Source on GitHub</a>.</p></div>
   </section>
 </div>
+<p class="sr" id="announce" aria-live="polite"></p>
 
 <script>
 {
 const BASE = "https://api-open.data.gov.sg/v2/real-time/api/";
 const FEEDS = {temp: BASE + "air-temperature", hum: BASE + "relative-humidity", wind: BASE + "wind-speed", pm: BASE + "pm25", taxi: "https://api.data.gov.sg/v1/transport/taxi-availability"};
-const SPOTS = [["Changi Airport",1.3555,103.9864],["Orchard Road",1.3040,103.8318],["Marina Bay Sands",1.2834,103.8607],["Jurong East",1.3331,103.7423],["Tampines",1.3533,103.9400],["Woodlands",1.4360,103.7860],["VivoCity",1.2644,103.8222],["Bugis",1.3000,103.8559],["Toa Payoh",1.3329,103.8474],["Punggol",1.4052,103.9023],["NUS Kent Ridge",1.2966,103.7764],["Holland Village",1.3112,103.7958],["Chinatown",1.2836,103.8443],["Geylang Serai",1.3168,103.8981],["Novena",1.3204,103.8438],["Raffles Place",1.2840,103.8515],["Bishan",1.3509,103.8485],["Serangoon",1.3500,103.8732]];
-const REGIONS = {north:"the North", south:"the South", east:"the East", west:"the West", central:"Central"};
+const SPOTS = [["Orchard Road",1.3040,103.8318],["Marina Bay Sands",1.2834,103.8607],["Jurong East",1.3331,103.7423],["Tampines",1.3533,103.9400],["Woodlands",1.4360,103.7860],["VivoCity",1.2644,103.8222],["Bugis",1.3000,103.8559],["Toa Payoh",1.3329,103.8474],["Punggol",1.4052,103.9023],["NUS Kent Ridge",1.2966,103.7764],["Holland Village",1.3112,103.7958],["Chinatown",1.2836,103.8443],["Geylang Serai",1.3168,103.8981],["Novena",1.3204,103.8438],["Raffles Place",1.2840,103.8515],["Bishan",1.3509,103.8485],["Serangoon",1.3500,103.8732],["Clementi",1.3150,103.7650]];
+const REGIONS = {north:"The North", south:"The South", east:"The East", west:"The West", central:"Central"};
 const METRICS = {
-  temp: {q:"Which is hotter right now?", sub:"Air temperature at the weather station", unit:"°C", dp:1, word:"hotter",
-    quips:["Kopi peng weather either way.","Shade is the real winner.","Both still too warm for that jacket.","Concrete holds heat; parks give it back."]},
-  cool: {q:"Which is cooler right now?", sub:"Air temperature at the weather station", unit:"°C", dp:1, word:"cooler", from:"temp", low:true,
-    quips:["Coastal breeze or a passing cloud, take your pick.","Every half degree counts at noon.","Still no need for a sweater, lah."]},
-  hum: {q:"Which is more humid right now?", sub:"Relative humidity at the weather station", unit:"%", dp:1, word:"more humid",
-    quips:["Your hair already knew.","Laundry on the balcony disagrees with you.","Humidity in Singapore: never really losing."]},
-  wind: {q:"Where is it windier right now?", sub:"Wind speed at the weather station", unit:" kn", dp:1, word:"windier",
-    quips:["Kite flyers, take note.","Good drying weather over there.","One knot is just under 2 km/h."]},
-  pm: {q:"Which region has hazier air?", sub:"PM2.5, one-hour average (µg/m³)", unit:"", dp:0, word:"hazier",
-    quips:["Anything under 55 is in the normal band.","Industrial west and busy central roads often lead.","Haze season is usually around September."]},
-  taxi: {q:"Where are more taxis free right now?", sub:"Available taxis within 1 km", unit:"", dp:0, word:"busier with free taxis",
-    quips:["Hail accordingly.","Taxis drift toward airports and malls between jobs.","Fewer free taxis can mean high demand, or just a quiet street."]}
+  temp:{q:"Which is hotter right now?", sub:"Air temperature at the weather station", unit:"°C", dp:1, min:.3,
+    say:(w,d)=>`${w} is ${d}°C hotter.`, quips:["Kopi peng weather either way.","Shade is the real winner.","Concrete holds the heat; parks give it back."]},
+  cool:{from:"temp", low:true, q:"Which is cooler right now?", sub:"Air temperature at the weather station", unit:"°C", dp:1, min:.3,
+    say:(w,d)=>`${w} is ${d}°C cooler.`, quips:["Sea breeze or a passing cloud, take your pick.","Every half degree counts at noon.","Still no need for a jacket, lah."]},
+  hum:{q:"Which is more humid right now?", sub:"Relative humidity at the weather station", unit:"%", dp:0, min:2,
+    say:(w,d)=>`${w} is ${d} percentage points more humid.`, quips:["Your hair already knew.","The laundry on the balcony disagrees with you.","Humidity in Singapore never really loses."]},
+  wind:{q:"Where is it windier right now?", sub:"Wind speed at the weather station, in knots", unit:" kn", dp:1, min:1,
+    say:(w,d)=>`${w} is ${d} knots windier.`, quips:["Kite flyers, take note.","Good drying weather over there.","One knot is just under 2 km/h."]},
+  pm:{q:"Which region has hazier air?", sub:"PM2.5, one-hour average, in µg/m³", unit:"", dp:0, min:2,
+    say:(w,d)=>`${w} has ${d} µg/m³ more PM2.5.`, quips:["Under 55 is the normal band.","Busy roads and industry tend to push it up.","Haze season usually peaks around September."]},
+  taxi:{q:"Where are more taxis free right now?", sub:"Taxis available for hire within 1 km", unit:"", dp:0, min:3,
+    say:(w,d)=>`${w} has ${d} more free taxis nearby.`, quips:["Hail accordingly.","Free taxis drift toward malls and offices between jobs.","Few free taxis can mean high demand, or just a quiet street."]}
 };
 const $ = id => document.getElementById(id);
 const rnd = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
 const fmt = (v, m) => v.toFixed(m.dp);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 
-let data = null, round = null, streak = 0, best = 0, recent = [], fetchedAt = 0;
+let data = {items: {}, taxis: []}, round = null, streak = 0, best = 0, recent = [], fetchedAt = 0, tried = 0, busy = false;
 try { best = +localStorage.getItem("wol-best") || 0; } catch (e) {}
 
+/* ---------- data ---------- */
 async function getJSON(url){
-  const c = new AbortController(), t = setTimeout(() => c.abort(), 10000);
-  try { const r = await fetch(url, {signal: c.signal}); if (!r.ok) throw new Error(r.status); return await r.json(); }
-  finally { clearTimeout(t); }
+  const r = await fetch(url, {signal: AbortSignal.timeout(10000)});
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
 }
-
-function hav(a, b, c, d){ const r = Math.PI/180, x = (c-a)*r, y = (d-b)*r;
-  return 12742 * Math.asin(Math.sqrt(Math.sin(x/2)**2 + Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2)); }
-
+function hav(a, b, c, d){ const r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r;
+  return 12742 * Math.asin(Math.sqrt(Math.sin(x/2)**2 + Math.cos(a*r) * Math.cos(c*r) * Math.sin(y/2)**2)); }
+function shortName(n){
+  const p = n.match(/\(([^)]+)\)/); if (p) return p[1];
+  return n.replace(/Meteorological Station/i, "Met Station").replace(/\bAvenue\b/g, "Ave").replace(/\bStreet\b/g, "St").replace(/\bRoad\b/g, "Rd").replace(/\bDrive\b/g, "Dr");
+}
+const num = v => typeof v === "number" && Number.isFinite(v);
 function stationItems(j){
-  const d = j?.data, rd = d?.readings?.[0]?.data; if (!rd) return [];
-  const val = Object.fromEntries(rd.map(x => [x.stationId, x.value]));
-  return d.stations.filter(s => typeof val[s.id] === "number").map(s => ({name: s.name, lat: s.location.latitude, lng: s.location.longitude, v: val[s.id]}));
+  const d = j.data, rd = d.readings[0].data, val = new Map(rd.map(x => [x.stationId, x.value]));
+  // Some stations publish only a code ("S199"); a player can't reason about those, so skip them.
+  return d.stations.filter(s => num(val.get(s.id)) && num(s.location?.latitude) && !/^S\d+$/.test(s.name.trim()))
+    .map(s => ({name: shortName(s.name), lat: s.location.latitude, lng: s.location.longitude, v: val.get(s.id)}));
 }
+const PARSE = {
+  temp: stationItems, hum: stationItems, wind: stationItems,
+  pm: j => { const d = j.data, r = d.items[0].readings.pm25_one_hourly;
+    return d.regionMetadata.filter(g => num(r[g.name])).map(g => ({name: REGIONS[g.name] || g.name, lat: g.labelLocation.latitude, lng: g.labelLocation.longitude, v: r[g.name]})); },
+  taxi: j => j.features[0].geometry.coordinates.filter(p => num(p[0]) && num(p[1]))
+};
 
 async function loadAll(){
-  const keys = Object.keys(FEEDS), res = await Promise.all(keys.map(k => getJSON(FEEDS[k]).catch(() => null)));
-  const raw = Object.fromEntries(keys.map((k, i) => [k, res[i]]));
-  const out = {items: {}, taxis: []};
-  out.items.temp = stationItems(raw.temp); out.items.cool = out.items.temp;
-  out.items.hum = stationItems(raw.hum); out.items.wind = stationItems(raw.wind);
-  const pm = raw.pm?.data;
-  if (pm?.items?.[0]) out.items.pm = pm.regionMetadata.map(r => ({name: REGIONS[r.name] || r.name, lat: r.labelLocation.latitude, lng: r.labelLocation.longitude, v: pm.items[0].readings.pm25_one_hourly[r.name]})).filter(x => typeof x.v === "number");
-  const pts = raw.taxi?.features?.[0]?.geometry?.coordinates;
-  if (pts){ out.taxis = pts; out.items.taxi = SPOTS.map(([name, lat, lng]) => ({name, lat, lng, v: pts.filter(([x, y]) => Math.abs(y-lat) < .01 && Math.abs(x-lng) < .01 && hav(lat, lng, y, x) <= 1).length})); }
-  for (const k in out.items) if ((out.items[k] || []).length < 2) delete out.items[k];
-  if (!Object.keys(out.items).length) throw new Error("no data");
-  data = out; fetchedAt = Date.now();
+  tried = Date.now();
+  const keys = Object.keys(FEEDS), res = await Promise.allSettled(keys.map(k => getJSON(FEEDS[k])));
+  let fresh = 0;
+  keys.forEach((k, i) => {
+    if (res[i].status !== "fulfilled") return;
+    try {
+      const out = PARSE[k](res[i].value);
+      if (k === "taxi"){ if (out.length){ data.taxis = out; data.items.taxi = taxiItems(out); mapPath = null; fresh++; } }
+      else if (out.length >= 2){ data.items[k] = out; fresh++; }
+    } catch (e) { /* keep the previous reading for this feed */ }
+  });
+  if (data.items.temp) data.items.cool = data.items.temp;
+  if (fresh) fetchedAt = Date.now();
+  if (!Object.keys(data.items).length) throw new Error("no data");
+}
+function taxiItems(pts){
+  return SPOTS.map(([name, lat, lng]) => ({name, lat, lng,
+    v: pts.reduce((n, [x, y]) => n + (Math.abs(y - lat) < .01 && Math.abs(x - lng) < .01 && hav(lat, lng, y, x) <= 1 ? 1 : 0), 0)}));
 }
 
-function pickRound(){
-  const keys = Object.keys(data.items).filter(k => k !== round?.key);
-  const key = rnd(keys.length ? keys : Object.keys(data.items)), m = METRICS[key], items = data.items[key];
-  const pairs = [];
+/* ---------- rounds ---------- */
+function pairsFor(key){
+  const m = METRICS[key], items = data.items[key], out = [];
   for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++){
-    const d = Math.abs(items[i].v - items[j].v);
-    if (d > 0 && !recent.includes(items[i].name + "|" + items[j].name)) pairs.push([i, j, d]);
+    const a = items[i], b = items[j], d = Math.abs(a.v - b.v);
+    if (d < m.min || recent.includes(a.name + "|" + b.name) || recent.includes(b.name + "|" + a.name)) continue;
+    if (key === "taxi" && Math.max(a.v, b.v) > 4 * Math.max(1, Math.min(a.v, b.v))) continue;  // no lopsided giveaways
+    out.push([a, b, d]);
   }
-  if (!pairs.length) return pickRound();
-  pairs.sort((a, b) => a[2] - b[2]);
-  // Easy pairs early; the band slides toward the closest calls as the streak grows.
-  const t = Math.min(streak / 10, 1), lo = Math.floor((1 - t) * pairs.length * .5), hi = Math.max(lo + 1, Math.ceil(pairs.length - t * pairs.length * .6));
-  const [i, j] = rnd(pairs.slice(lo, hi)), flip = Math.random() < .5;
-  const A = items[flip ? j : i], B = items[flip ? i : j];
-  recent = [A.name + "|" + B.name, B.name + "|" + A.name, ...recent].slice(0, 12);
-  round = {key, m, A, B, done: false};
+  return out.sort((x, y) => x[2] - y[2]);
+}
+function pickRound(){
+  const family = k => METRICS[k].from || k, last = round && family(round.key);
+  const keys = shuffle(Object.keys(data.items)).sort((a, b) => (family(a) === last) - (family(b) === last));
+  for (let attempt = 0; attempt < 2; attempt++){
+    for (const key of keys){
+      const pairs = pairsFor(key); if (!pairs.length) continue;
+      // Wide gaps early; the band slides toward the closest fair calls as the streak grows.
+      const t = Math.min(streak / 8, 1), n = pairs.length;
+      const lo = Math.floor((1 - t) * n * .45), hi = Math.max(lo + 1, Math.ceil(n - t * n * .55));
+      const [a, b] = rnd(pairs.slice(lo, hi)), flip = Math.random() < .5;
+      round = {key, m: METRICS[key], A: flip ? b : a, B: flip ? a : b, done: false};
+      recent = [a.name + "|" + b.name, ...recent].slice(0, 10);
+      return true;
+    }
+    recent = [];
+  }
+  return false;
 }
 
+/* ---------- render ---------- */
 function show(){
   const {m, A, B} = round;
   $("q").textContent = m.q; $("qsub").textContent = m.sub;
-  for (const [side, it] of [["A", A], ["B", B]]){
-    const c = $("c" + side); c.disabled = false; c.className = "card";
-    $("n" + side).textContent = it.name; $("v" + side).textContent = "?";
-    c.querySelector(".mark").textContent = "";
-    c.setAttribute("aria-label", `${side}: ${it.name}`);
+  for (const [s, it] of [["A", A], ["B", B]]){
+    const b = $("b" + s), v = $("v" + s);
+    v._run = null; b.disabled = false; b.className = "bowl";
+    $("n" + s).textContent = it.name; v.textContent = "?";
   }
-  $("verdict").textContent = ""; $("verdict").className = "verdict"; $("quip").textContent = ""; $("btns").innerHTML = "";
-  drawMap();
+  for (const id of ["verdict", "detail", "quip"]) $(id).textContent = "";
+  $("verdict").className = "verdict"; $("btns").replaceChildren();
+  drawMap(); $("bA").focus({preventScroll: true});
 }
-
+function setVal(el, v, m){
+  el.textContent = fmt(v, m);
+  if (m.unit){ const s = document.createElement("small"); s.textContent = m.unit.trim(); el.append(s); }
+}
 function count(el, to, m){
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches, t0 = performance.now(), dur = reduce ? 0 : 600;
-  const step = t => { const k = dur ? Math.min((t - t0) / dur, 1) : 1, v = to * (1 - (1 - k) ** 3);
-    el.innerHTML = ""; el.append(fmt(v, m)); if (m.unit){ const s = document.createElement("small"); s.textContent = m.unit; el.append(s); }
+  const run = el._run = {}, t0 = performance.now(), dur = reduce.matches ? 0 : 650;
+  const step = t => { if (el._run !== run) return;
+    const k = dur ? Math.min((t - t0) / dur, 1) : 1; setVal(el, to * (1 - (1 - k) ** 3), m);
     if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
-
 function guess(side){
-  if (!round || round.done) return;
+  if (!round || round.done || busy) return;
   round.done = true;
   const {m, A, B} = round, better = m.low ? (A.v < B.v ? "A" : "B") : (A.v > B.v ? "A" : "B"), ok = side === better;
-  const W = better === "A" ? A : B, L = better === "A" ? B : A, diff = Math.abs(A.v - B.v);
-  for (const s of ["A", "B"]){ const c = $("c" + s); c.disabled = true; c.classList.add(s === better ? "win" : "lose");
-    count($("v" + s), (s === "A" ? A : B).v, m); }
-  $("c" + better).querySelector(".mark").textContent = m.low ? "LOWER" : "HIGHER";
+  const W = better === "A" ? A : B, diff = fmt(Math.abs(A.v - B.v), m);
+  for (const s of ["A", "B"]){ const b = $("b" + s); b.disabled = true; b.classList.add(s === better ? "win" : "lose");
+    b.querySelector(".chop").textContent = m.low ? "Lower" : "Higher"; count($("v" + s), (s === "A" ? A : B).v, m); }
   if (ok){ streak++; if (streak > best){ best = streak; try { localStorage.setItem("wol-best", best); } catch (e) {} } }
-  $("verdict").className = "verdict " + (ok ? "ok" : "bad");
-  $("verdict").textContent = (ok ? rnd(["Steady lah!","Correct!","Shiok!","Nailed it."]) : rnd(["Aiyoh, wrong one.","Not this time.","Close, but no."])) + ` ${W.name} is ${fmt(diff, m)}${m.unit} ${m.word}.`;
-  $("quip").textContent = rnd(m.quips);
-  const b = $("btns");
-  if (ok) b.innerHTML = `<button class="go" id="next">Next round</button>`;
-  else b.innerHTML = `<button class="go" id="again">Play again</button><button class="go alt" id="share">Copy my score</button>`;
-  if (!ok) $("q").textContent = `Game over. Streak of ${streak}.`;
+  const head = ok ? rnd(["Steady lah!", "Correct!", "Shiok!", "Nailed it."]) : rnd(["Aiyoh, wrong one.", "Not this time.", "So close."]) + ` Game over at ${streak}.`;
+  const detail = `${m.say(W.name, diff)} ${A.name} read ${fmt(A.v, m)}${m.unit}, ${B.name} read ${fmt(B.v, m)}${m.unit}.`;
+  $("verdict").className = "verdict " + (ok ? "ok" : "bad"); $("verdict").textContent = head;
+  $("detail").textContent = m.say(W.name, diff); $("quip").textContent = rnd(m.quips);
+  $("announce").textContent = `${head} ${detail}${ok ? ` Streak ${streak}.` : ""}`;
   score();
-  const f = $("next") || $("again"); f.focus({preventScroll: true});
-  f.onclick = async () => { if (!ok) streak = 0; score(); await maybeRefresh(); pickRound(); show(); };
-  const sh = $("share");
-  if (sh) sh.onclick = async () => { try { await navigator.clipboard.writeText(`I called ${streak} in a row on Which One Lah?, a live Singapore data game. ${location.href}`); sh.textContent = "Copied"; } catch (e) { sh.textContent = "Couldn't copy"; } };
-  if (!ok) { const keep = streak; sh && (sh.dataset.s = keep); }
+  const go = button(ok ? "Next round" : "Play again", "go");
+  $("btns").append(go);
+  if (!ok){ const sh = button("Copy my score", "go alt"), final = streak;
+    sh.onclick = async () => { try { await navigator.clipboard.writeText(`I called ${final} in a row on Which One Lah?, a live Singapore data game. ${location.href}`); sh.textContent = "Copied"; } catch (e) { sh.textContent = "Couldn't copy"; } };
+    $("btns").append(sh); }
+  go.onclick = () => next(go, ok);
+  go.focus({preventScroll: true});
+}
+function button(label, cls){ const b = document.createElement("button"); b.className = cls; b.textContent = label; return b; }
+async function next(btn, ok){
+  if (busy) return; busy = true;
+  if (!ok) streak = 0; score();
+  if (Date.now() - tried > 5 * 60000){ btn.disabled = true; btn.textContent = "Pouring fresh data…"; try { await loadAll(); } catch (e) {} }
+  busy = false;
+  if (pickRound()) show(); else flat();
+}
+function flat(){
+  $("q").textContent = "The readings are too close to call.";
+  $("qsub").textContent = "Every pair is within sensor noise right now. Fresh data usually fixes it.";
+  const b = button("Fetch fresh data", "go"); $("btns").replaceChildren(b);
+  b.onclick = async () => { b.disabled = true; try { await loadAll(); } catch (e) {} if (pickRound()) show(); else b.disabled = false; };
 }
 
-function score(){ $("streak").textContent = streak; $("best").textContent = best; }
-
-async function maybeRefresh(){
-  if (Date.now() - fetchedAt < 5 * 60000) return;
-  try { await loadAll(); } catch (e) {}
+/* seven-segment queue-number display, unlit cells drawn as ghosts */
+const SEG = {a:"2,1 10,1 9,3 3,3", b:"10,2 11,3 11,9.5 10,10.5 9,9.5 9,4", c:"10,11.5 11,12.5 11,19 10,20 9,18 9,12.5", d:"3,19 9,19 10,21 2,21", e:"2,11.5 3,12.5 3,18 2,20 1,19 1,12.5", f:"2,2 3,4 3,9.5 2,10.5 1,9.5 1,3", g:"2.5,11 3.5,10 8.5,10 9.5,11 8.5,12 3.5,12"};
+const DIG = ["abcdef","bc","abged","abgcd","fgbc","afgcd","afgedc","abc","abcdefg","abcdfg"];
+function seg(el, n){
+  const s = String(Math.min(n, 999)).padStart(3, " ");
+  el.innerHTML = [...s].map((ch, i) => `<g transform="translate(${i * 13 + 1} 0)">` + Object.keys(SEG).map(k =>
+    `<polygon points="${SEG[k]}" fill="${ch !== " " && DIG[+ch].includes(k) ? "var(--seg)" : "var(--seg-off)"}"/>`).join("") + "</g>").join("");
+}
+function score(){
+  seg($("segStreak"), streak); seg($("segBest"), best);
+  $("segStreak").setAttribute("aria-label", "Streak " + streak); $("segBest").setAttribute("aria-label", "Best " + best);
 }
 
-// Map: plain equirectangular projection over Singapore's bounding box.
-const X0 = 103.6, X1 = 104.06, Y0 = 1.205, Y1 = 1.475;
-const px = lng => (lng - X0) / (X1 - X0) * 900, py = lat => (Y1 - lat) / (Y1 - Y0) * 560;
+/* newsprint map: equirectangular over Singapore's bounding box */
+const X0 = 103.6, X1 = 104.06, Y0 = 1.2, Y1 = 1.48, MW = 900, MH = 540;
+const px = lng => (lng - X0) / (X1 - X0) * MW, py = lat => (Y1 - lat) / (Y1 - Y0) * MH;
+let mapPath = null;
 function drawMap(){
-  const svg = $("map"); if (!data) return;
-  const d = data.taxis.map(([x, y]) => `M${px(x).toFixed(1)} ${py(y).toFixed(1)}h0`).join("");
-  let g = `<path d="${d}" stroke="#7fc79e" stroke-width="3.2" stroke-linecap="round" opacity=".75"/>`;
+  const svg = $("map"), k = MW / (svg.clientWidth || MW);
+  if (!mapPath) mapPath = data.taxis.map(([x, y]) => `M${px(x).toFixed(1)} ${py(y).toFixed(1)}h0`).join("");
+  let g = `<path d="${mapPath}" stroke="var(--paper-ink)" stroke-width="${(2.6 * Math.min(k, 1.6)).toFixed(2)}" stroke-linecap="round" opacity=".8"/>`;
   if (round){
-    const r1km = 560 / (Y1 - Y0) / 111.2;
-    for (const [s, it, col] of [["A", round.A, "var(--a)"], ["B", round.B, "var(--b)"]]){
+    const r1 = MH / (Y1 - Y0) / 111.2, r = 15 * k;
+    for (const [s, it, col] of [["A", round.A, "var(--red)"], ["B", round.B, "var(--leaf)"]]){
       const x = px(it.lng), y = py(it.lat);
-      if (round.key === "taxi") g += `<circle cx="${x}" cy="${y}" r="${r1km}" fill="${col}" fill-opacity=".18" stroke="${col}" stroke-width="2"/>`;
-      if (round.key === "pm") g += `<circle cx="${x}" cy="${y}" r="70" fill="${col}" fill-opacity=".14"/>`;
-      g += `<circle cx="${x}" cy="${y}" r="13" fill="${col}" stroke="#fff" stroke-width="3"/><text x="${x}" y="${y + 5}" text-anchor="middle" style="stroke:none;fill:${s === "A" ? "#fff" : "#13261d"};font-weight:800">${s}</text>`;
+      if (round.key === "taxi") g += `<circle cx="${x}" cy="${y}" r="${r1}" fill="none" stroke="${col}" stroke-width="${2 * k}" stroke-dasharray="${5 * k} ${4 * k}"/>`;
+      g += `<g class="pin"><circle cx="${x}" cy="${y}" r="${r}" fill="${col}" stroke="var(--paper)" stroke-width="${3 * k}"/><text x="${x}" y="${y}" fill="#fff" font-size="${18 * k}">${s}</text></g>`;
     }
   }
   svg.innerHTML = g;
-  $("taxiN").textContent = data.taxis.length ? `${data.taxis.length.toLocaleString("en-SG")} free taxis right now` : "Taxi feed unavailable";
-  $("asof").textContent = "Data as of " + new Date(fetchedAt).toLocaleTimeString("en-SG", {hour: "numeric", minute: "2-digit"});
+  $("taxiN").textContent = data.taxis.length ? `Every dot is one of ${data.taxis.length.toLocaleString("en-SG")} taxis free for hire right now.` : "The taxi feed isn't answering, so the map is empty this round.";
+  if (fetchedAt) $("asof").textContent = "As of " + new Date(fetchedAt).toLocaleTimeString("en-SG", {hour: "numeric", minute: "2-digit"});
 }
+const ro = new ResizeObserver(() => drawMap()); ro.observe($("map"));
 
-$("cA").onclick = () => guess("A");
-$("cB").onclick = () => guess("B");
+/* ---------- input ---------- */
+$("bA").onclick = () => guess("A");
+$("bB").onclick = () => guess("B");
 document.addEventListener("keydown", e => {
-  if (e.target.closest("button") && e.key === "Enter") return;
-  if (e.key === "a" || e.key === "ArrowLeft") guess("A");
-  if (e.key === "b" || e.key === "ArrowRight") guess("B");
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k === "a" || k === "arrowleft") guess("A");
+  else if (k === "b" || k === "arrowright") guess("B");
 });
 
 async function start(){
   score();
-  try { await loadAll(); pickRound(); show(); }
+  try { await loadAll(); if (pickRound()) show(); else flat(); }
   catch (e) {
     $("q").textContent = "The sensors aren't answering.";
-    $("qsub").textContent = "data.gov.sg didn't respond. Check your connection and try again.";
-    $("btns").innerHTML = `<button class="go" id="retry">Try again</button>`;
-    $("retry").onclick = () => { $("btns").innerHTML = ""; $("q").textContent = "Warming up the sensors…"; start(); };
+    $("qsub").textContent = "data.gov.sg didn't respond. Check your connection, then try again.";
+    const b = button("Try again", "go"); $("btns").replaceChildren(b);
+    b.onclick = () => { b.disabled = true; b.textContent = "Trying…"; start(); };
   }
 }
 start();
