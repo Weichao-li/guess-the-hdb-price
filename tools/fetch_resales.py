@@ -18,6 +18,7 @@ RESOURCE = "d_8b84c4ee58e3cfc0ece0d773c8ca6abc"
 API = "https://data.gov.sg/api/action/datastore_search"
 PAGE = 5000
 MONTHS = 12
+MIN_ROWS = 10_000   # a normal year has about 25,000 sales; far fewer means the API misbehaved
 OUT = Path(__file__).resolve().parent.parent / "data" / "resales.json"
 
 
@@ -47,7 +48,8 @@ def month_cutoff(latest):
 def main():
     rows, offset, cutoff = [], 0, None
     while True:
-        res = get({"resource_id": RESOURCE, "limit": PAGE, "offset": offset, "sort": "month desc"})
+        # _id breaks ties within a month so offset paging is stable (no duplicated or skipped rows).
+        res = get({"resource_id": RESOURCE, "limit": PAGE, "offset": offset, "sort": "month desc, _id asc"})
         recs = res["records"]
         if not recs:
             break
@@ -60,6 +62,10 @@ def main():
             break
         offset += PAGE
         time.sleep(4)
+
+    months = {r["month"] for r in rows}
+    if len(rows) < MIN_ROWS or len(months) < MONTHS - 2:
+        raise SystemExit(f"refusing to write a suspicious snapshot: {len(rows)} rows over {len(months)} months")
 
     dicts = {k: [] for k in ("month", "town", "flat_type", "street", "storey", "model")}
     index = {k: {} for k in dicts}

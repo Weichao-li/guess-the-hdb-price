@@ -17,7 +17,7 @@ const $ = id => document.getElementById(id);
 let flats = [], newestMonth = "", game = null;
 
 /* ---------- data ---------- */
-function title(s){ return s.toLowerCase().replace(/\b([a-z])/g, c => c.toUpperCase()); }
+function title(s){ return s.toLowerCase().replace(/(^|[\s/(-])([a-z])/g, (_, p, c) => p + c.toUpperCase()); }
 const typeLabel = t => t.replace(/^(\d) ROOM$/, "$1-room").replace("EXECUTIVE", "Executive").replace("MULTI-GENERATION", "Multi-generation");
 function monthName(ym){ const [y, m] = ym.split("-").map(Number); return monthFmt.format(new Date(y, m - 1, 1)); }
 function storeyText(r){ const [a, b] = r.split(" TO ").map(Number); return `Floors ${a} to ${b}`; }
@@ -45,18 +45,25 @@ async function loadData(){
   flats = fromSnapshot(snap).filter(valid);
   newestMonth = flats.reduce((m, f) => f.month > m ? f.month : m, "");
   const oldest = flats.reduce((m, f) => f.month < m ? f.month : m, newestMonth);
-  let note = `This game uses ${flats.length.toLocaleString("en-SG")} sales from ${monthName(oldest)} to ${monthName(newestMonth)}, refreshed ${new Date(snap.fetched + "T00:00:00").toLocaleDateString("en-SG", {day: "numeric", month: "long", year: "numeric"})}`;
-  // One live call for anything registered since the snapshot. The API rate-limits, so failure is fine.
+  const refreshed = new Date(snap.fetched + "T00:00:00");
+  snapNote = `This game uses ${flats.length.toLocaleString("en-SG")} sales from ${monthName(oldest)} to ${monthName(newestMonth)}` +
+    (isNaN(refreshed) ? "" : `, refreshed ${refreshed.toLocaleDateString("en-SG", {day: "numeric", month: "long", year: "numeric"})}`);
+  $("dataNote").textContent = snapNote + ".";
+  if (flats.length < ROUNDS * 4) throw new Error("snapshot too small");
+}
+
+// One live call for anything registered since the snapshot, in the background so it never delays play.
+// The API rate-limits anonymous callers, so failure is expected and silent.
+let snapNote = "";
+async function mergeLive(){
   try {
-    const live = await fetch(LIVE_URL, {signal: AbortSignal.timeout(6000)});
-    if (live.ok){
-      const seen = new Set(flats.map(key));
-      const fresh = (await live.json()).result.records.map(fromApi).filter(f => valid(f) && !seen.has(key(f)));
-      flats.push(...fresh);
-      note += fresh.length ? `, plus ${fresh.length} newer sales fetched live just now.` : ", and checked live just now.";
-    } else note += ".";
-  } catch (e) { note += "."; }
-  $("dataNote").textContent = note;
+    const live = await fetch(LIVE_URL, {signal: AbortSignal.timeout(8000)});
+    if (!live.ok) return;
+    const seen = new Set(flats.map(key));
+    const fresh = (await live.json()).result.records.map(fromApi).filter(f => valid(f) && !seen.has(key(f)));
+    flats.push(...fresh);
+    $("dataNote").textContent = snapNote + (fresh.length ? `, plus ${fresh.length} newer sales fetched live just now.` : ", and checked live just now.");
+  } catch (e) { /* keep the snapshot note */ }
 }
 
 /* ---------- picking five flats ---------- */
@@ -69,6 +76,8 @@ function pickFive(rand){
     if (f.type === "1 ROOM" || f.type === "MULTI-GENERATION"){ if (rand() > .3) continue; }
     out.push(f); towns.add(f.town); types.set(f.type, (types.get(f.type) || 0) + 1);
   }
+  // Thin data: relax the variety rules rather than start a short game.
+  while (out.length < ROUNDS){ const f = flats[Math.floor(rand() * flats.length)]; if (!out.includes(f)) out.push(f); }
   return out;
 }
 
@@ -76,10 +85,11 @@ function pickFive(rand){
 const toPrice = v => Math.round(MIN * (MAX / MIN) ** (v / 1000) / STEP) * STEP;
 const toSlider = p => Math.round(1000 * Math.log(Math.min(MAX, Math.max(MIN, p)) / MIN) / Math.log(MAX / MIN));
 function parsePrice(text){
-  const t = text.toLowerCase().replace(/[\s,$s]/g, "").replace(/^sgd/, "");
+  const t = text.toLowerCase().replace(/[\s,]/g, "").replace(/^(sgd|s\$|\$)/, "");
   const m = t.match(/^(\d+(?:\.\d+)?)(k|m|mil)?$/); if (!m) return null;
   let n = parseFloat(m[1]); if (m[2] === "k") n *= 1e3; else if (m[2]) n *= 1e6;
-  else if (n < 5000) n *= 1000;   // "520" means $520k
+  else if (n < 10) n *= 1e6;          // "1.2" means $1.2M
+  else if (n < 5000) n *= 1e3;        // "520" means $520k
   return Math.round(n);
 }
 function setGuess(p, from){
@@ -238,6 +248,8 @@ async function copyScore(){
 /* ---------- wire up ---------- */
 function init(){
   $("slider").addEventListener("input", e => setGuess(toPrice(+e.target.value), "slider"));
+  // Range inputs don't take part in implicit form submission, so Enter on the slider locks in explicitly.
+  $("slider").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); $("guess").requestSubmit(); } });
   $("typed").addEventListener("input", e => { const p = parsePrice(e.target.value); if (p) setGuess(p, "typed"); });
   $("typed").addEventListener("blur", () => setGuess(game.guess));
   $("typed").addEventListener("focus", e => e.target.select());
@@ -249,7 +261,7 @@ function init(){
   $("copy").addEventListener("click", copyScore);
   const ro = new ResizeObserver(drawChart); ro.observe($("chart"));
 
-  loadData().then(newGame).catch(() => {
+  loadData().then(() => { newGame(); mergeLive(); }).catch(() => {
     $("loadMsg").textContent = "Couldn't load the sales data. Check your connection and reload the page.";
     document.querySelector(".load-title").textContent = "The brochure didn't arrive.";
   });
