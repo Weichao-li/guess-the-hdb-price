@@ -30,12 +30,9 @@ const DISTRICTS = [
 ];
 const SECTOR = {};
 DISTRICTS.forEach(([sectors], i) => sectors.split(" ").forEach(s => SECTOR[s] = i + 1));
-// URA's market segments: CCR is postal districts 9, 10 and 11 plus the Downtown Core and Sentosa;
-// RCR is the rest of the Central Region; OCR is everywhere outside it.
-function segmentOf(district, area){
-  if ([9, 10, 11].includes(district) || area.n === "Downtown Core" || area.n === "Southern Islands") return ["CCR", "Core Central Region"];
-  return area.r === "Central" ? ["RCR", "Rest of Central Region"] : ["OCR", "Outside Central Region"];
-}
+// HDB's mature estates: older towns with established amenities. Every other town is non-mature.
+const MATURE = new Set(["ANG MO KIO", "BEDOK", "BISHAN", "BUKIT MERAH", "BUKIT TIMAH", "CENTRAL AREA", "CLEMENTI", "GEYLANG",
+  "KALLANG/WHAMPOA", "MARINE PARADE", "PASIR RIS", "QUEENSTOWN", "SERANGOON", "TAMPINES", "TOA PAYOH"]);
 
 /* ---------- data ---------- */
 function title(s){ return s.toLowerCase().replace(/(^|[\s/(-])([a-z])/g, (_, p, c) => p + c.toUpperCase()); }
@@ -150,8 +147,7 @@ function planSvg(area){
 }
 
 function renderPlace(f){
-  const rows = ["districtRow", "segmentRow", "blockRow"];
-  rows.forEach(id => $(id).hidden = true);
+  $("districtPill").hidden = $("blockRow").hidden = true;
   $("where").hidden = true;
   if (!places) return;
   const hit = places.addr[`${f.block}|${f.street}`];
@@ -172,16 +168,13 @@ function renderPlace(f){
     : `${area.n} planning area, ${area.r} region (block not mapped yet)`;
   $("where").hidden = false;
   if (!hit) return;
+  $("addr").textContent = `Blk ${f.block} ${title(f.street)}, Singapore ${hit[0]}`;
   const d = SECTOR[hit[0].slice(0, 2)];
   if (d){
-    const [code, name] = segmentOf(d, area);
-    // On phones the segment rides along in this row (its own row is hidden there to keep Lock in on screen).
-    $("district").replaceChildren(`D${String(d).padStart(2, "0")}`,
-      Object.assign(document.createElement("span"), {className: "dnames", textContent: `, ${DISTRICTS[d - 1][1]}`}),
-      Object.assign(document.createElement("span"), {className: "postal", textContent: ` (postal ${hit[0]})`}),
-      Object.assign(document.createElement("span"), {className: "seg-inline", textContent: `, ${code}`}));
-    $("segment").textContent = `${code}, ${name}`;
-    $("districtRow").hidden = $("segmentRow").hidden = false;
+    const pill = $("districtPill");
+    pill.replaceChildren(`District ${d}`, Object.assign(document.createElement("span"), {className: "dnames", textContent: `, ${DISTRICTS[d - 1][1]}`}));
+    pill.title = `Postal district D${String(d).padStart(2, "0")}`;
+    pill.hidden = false;
   }
   if (hit[4]){
     $("blockFacts").textContent = `Built ${hit[4]}` + (hit[5] ? `, ${hit[5]} storeys` : "");
@@ -196,6 +189,8 @@ function showRound(){
   $("ftype").textContent = typeLabel(f.type);
   $("town").textContent = title(f.town);
   $("sold").textContent = (f.live ? "Just registered, " : "Sold ") + monthName(f.month);
+  $("estate").textContent = MATURE.has(f.town) ? "Mature estate" : "Non-mature estate";
+  drawPips();
   $("addr").textContent = `Blk ${f.block} ${title(f.street)}`;
   $("storey").textContent = storeyText(f.storey);
   $("area").textContent = `${Math.round(f.area)} m² (${Math.round(f.area * 10.764).toLocaleString("en-SG")} sq ft)`;
@@ -222,6 +217,17 @@ function verdictFor(err){
   return "Wah, way off.";
 }
 
+const grade = pts => pts >= 700 ? "good" : pts <= 200 ? "bad" : "ok";
+
+// Five pips in the top bar: finished flats take their result colour, the current one is ringed.
+function drawPips(){
+  $("pips").replaceChildren(...game.flats.map((_, i) => {
+    const d = game.done[i], el = document.createElement("i");
+    el.className = d ? grade(d.pts) : i === game.i ? "now" : "";
+    return el;
+  }));
+}
+
 function lockIn(){
   if (!game || game.done[game.i] !== undefined) return;
   const f = game.flats[game.i], g = game.guess, err = (g - f.price) / f.price;
@@ -231,10 +237,11 @@ function lockIn(){
   $("guess").hidden = true; $("reveal").hidden = false;
   $("actual").textContent = money.format(f.price);
   const dir = err > 0 ? "over" : "under", pct = Math.abs(err * 100);
-  $("off").innerHTML = "";
-  $("off").append(`You said ${money.format(g)}: `, Object.assign(document.createElement("b"), {textContent: pct < .5 ? "dead on" : `${pct.toFixed(pct < 10 ? 1 : 0)}% ${dir}`}), `. ${verdictFor(err)}`);
+  $("off").textContent = pct < .5 ? `Dead on at ${money.format(g)}` : `${pct.toFixed(pct < 10 ? 1 : 0)}% ${dir} at ${money.format(g)}`;
   $("pts").textContent = `+${pts} points`;
-  $("pts").className = "pts " + (pts >= 700 ? "good" : pts <= 200 ? "bad" : "");
+  $("pts").className = "pill " + grade(pts);
+  $("verdict").textContent = verdictFor(err);
+  drawPips();
   showComps(f, g);
   $("next").textContent = game.i + 1 < ROUNDS ? "Next flat" : "See my score";
   $("announce").textContent = `It sold for ${money.format(f.price)}. You were ${pct.toFixed(0)} percent ${dir}. ${pts} points.`;
@@ -292,8 +299,9 @@ function showSummary(){
   game.flats.forEach((f, i) => {
     const d = game.done[i], tr = document.createElement("tr"), cells = [
       [`${title(f.town)}`, `${typeLabel(f.type)}, ${Math.round(f.area)} m²`],
-      [money.format(d.guess)], [money.format(f.price)], [`${(Math.abs(d.err) * 100).toFixed(1)}%`], [String(d.pts)]];
-    cells.forEach(([main, sub], c) => { const td = document.createElement("td");
+      [money.format(d.guess)], [money.format(f.price)], [`${(Math.abs(d.err) * 100).toFixed(1)}%`], [String(d.pts), null, grade(d.pts)]];
+    cells.forEach(([main, sub, pill], c) => { const td = document.createElement("td");
+      if (pill){ td.append(Object.assign(document.createElement("span"), {className: "pill " + pill, textContent: main})); tr.append(td); return; }
       if (c === 0){ const chip = document.createElement("span"); chip.className = "chip"; chip.style.background = TYPE_COLOURS[f.type]; td.append(chip); }
       td.append(main); if (sub){ const s = document.createElement("small"); s.textContent = sub; td.append(s); } tr.append(td); });
     $("sumRows").append(tr);

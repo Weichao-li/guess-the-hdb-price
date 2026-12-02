@@ -32,7 +32,8 @@ From the Project 2 brief: start with why, not with the API.
 - Score per flat: 1,000 for an exact guess, falling linearly to 0 at 50% off. Maximum 5,000.
 - The reveal plots the flat against every sale of the same type in the same town over the last 12 months, with the median and your guess marked.
 - A locator map in the header shows the planning area and the block's spot in Singapore.
-- The spec table adds the postal district (from the first two digits of the postal code), the URA market segment and the block's year built and height. URA's segments: CCR is postal districts 9, 10 and 11 plus the Downtown Core and Sentosa; RCR is the rest of the Central Region; OCR is everywhere else. URA defines these for private homes, so for HDB flats they're a location guide, not an official HDB category.
+- Pills under the town name show when it sold, whether the town is a mature or non-mature estate (HDB's town classification from before its 2024 Standard, Plus and Prime model) and the postal district (from the first two digits of the postal code). The spec table adds the block's year built and height.
+- Five pips in the top bar fill in with each result: green for 700+ points, navy for the middle, red for 200 or less.
 - The floor plan square is drawn to scale on a 1 m grid next to a typical 93 m² 4-room flat.
 
 ## Built with

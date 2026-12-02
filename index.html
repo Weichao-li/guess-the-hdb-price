@@ -18,7 +18,8 @@
   <div class="top-in">
     <a class="mark" href="./" aria-label="Guess The HDB Price, start over">Guess The HDB Price</a>
     <div class="tally" aria-live="off">
-      <span><b id="flatNo">–</b> of 5</span>
+      <span class="pips" id="pips" aria-hidden="true"></span>
+      <span class="sr">Flat <span id="flatNo">–</span> of 5</span>
       <span><b id="score">0</b> points</span>
     </div>
   </div>
@@ -30,7 +31,11 @@
       <div class="band-in">
         <p class="type" id="ftype"></p>
         <h1 class="town" id="town"></h1>
-        <p class="sold" id="sold"></p>
+        <ul class="pills" aria-label="About this sale">
+          <li class="pill" id="sold"></li>
+          <li class="pill solid" id="estate"></li>
+          <li class="pill" id="districtPill" hidden></li>
+        </ul>
         <figure class="where" id="where" hidden>
           <svg id="map" role="img"></svg>
           <figcaption id="whereCap"></figcaption>
@@ -48,8 +53,6 @@
         <table class="spec">
           <tbody>
             <tr><th scope="row">Address</th><td id="addr"></td></tr>
-            <tr id="districtRow" hidden><th scope="row">District</th><td id="district"></td></tr>
-            <tr id="segmentRow" hidden><th scope="row">Market segment</th><td id="segment"></td></tr>
             <tr id="blockRow" hidden><th scope="row">Block</th><td id="blockFacts"></td></tr>
             <tr><th scope="row">Storey</th><td id="storey"></td></tr>
             <tr><th scope="row">Floor area</th><td id="area"></td></tr>
@@ -73,8 +76,11 @@
         <div class="reveal" id="reveal" hidden>
           <p class="actual-label">It sold for</p>
           <p class="actual" id="actual"></p>
-          <p class="off" id="off"></p>
-          <p class="pts" id="pts"></p>
+          <ul class="result">
+            <li class="pill" id="off"></li>
+            <li class="pill" id="pts"></li>
+          </ul>
+          <p class="verdict" id="verdict"></p>
         </div>
       </div>
     </div>
@@ -113,7 +119,7 @@
 
 <footer class="foot">
   <div class="foot-in">
-    <p>Every flat is a real sale from HDB's resale price records on <a href="https://data.gov.sg/datasets/d_8b84c4ee58e3cfc0ece0d773c8ca6abc/view">data.gov.sg</a>. Block locations, postal codes and the map come from data.gov.sg's <a href="https://data.gov.sg/datasets/d_16b157c52ed637edd6ba1232e026258d/view">HDB Existing Building</a>, <a href="https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view">HDB Property Information</a> and <a href="https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view">Master Plan 2019 Planning Area Boundary</a> datasets. Market segment uses URA's private-housing regions (CCR, RCR, OCR) as a location guide. <span id="dataNote"></span></p>
+    <p>Every flat is a real sale from HDB's resale price records on <a href="https://data.gov.sg/datasets/d_8b84c4ee58e3cfc0ece0d773c8ca6abc/view">data.gov.sg</a>. Block locations, postal codes and the map come from data.gov.sg's <a href="https://data.gov.sg/datasets/d_16b157c52ed637edd6ba1232e026258d/view">HDB Existing Building</a>, <a href="https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view">HDB Property Information</a> and <a href="https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view">Master Plan 2019 Planning Area Boundary</a> datasets. Mature and non-mature estates use HDB's town classification from before its 2024 Standard, Plus and Prime model. <span id="dataNote"></span></p>
     <p>A game, not a valuation. <a href="https://github.com/Weichao-li/guess-the-hdb-price">Source on GitHub</a>.</p>
   </div>
 </footer>

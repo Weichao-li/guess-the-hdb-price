@@ -27,28 +27,39 @@ button{font:inherit;cursor:pointer}
 .top{background:var(--ink);color:#fff;padding-top:env(safe-area-inset-top,0px)}
 .top-in,.band-in,.body,.comps,.summary,.loading,.foot-in{max-width:1180px;margin-inline:auto;padding-left:max(var(--gutter),env(safe-area-inset-left,0px));padding-right:max(var(--gutter),env(safe-area-inset-right,0px))}
 .top-in{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:56px}
-.mark{font:700 22px/1 var(--display);letter-spacing:-.02em;text-decoration:none}
+.mark{font:700 22px/1 var(--display);letter-spacing:-.02em;text-decoration:none;white-space:nowrap}
 .tally{display:flex;gap:18px;font-size:15px;color:#c9d2e3}
 .tally b{color:#fff;font:700 18px var(--display);font-variant-numeric:tabular-nums}
 
 /* flat-type band: the brochure's colour code */
 .band{background:var(--type);color:var(--type-ink);transition:background-color .4s}
 .band-in{padding-block:clamp(14px,3vw,34px) clamp(14px,2.6vw,28px);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:16px}
-.band-in:has(.where:not([hidden])){grid-template-columns:minmax(0,1fr) auto auto}
 .type{grid-row:1;grid-column:1;margin:0;font:700 15px var(--display);letter-spacing:.01em;opacity:.92}
-.sold{grid-row:1;grid-column:2}
 /* locator map: where in Singapore this block is */
-.where{grid-column:3;grid-row:1/3;margin:0 0 0 clamp(8px,3vw,40px);width:clamp(120px,24vw,280px);align-self:center}
+.where{grid-column:2;grid-row:1/4;margin:0 0 0 clamp(8px,3vw,40px);width:clamp(120px,24vw,280px);align-self:center}
 .where svg{display:block;width:100%;height:auto}
 .where path{fill:color-mix(in oklab,var(--type-ink) 22%,var(--type));stroke:var(--type);stroke-width:.7;stroke-linejoin:round}
 .where path.on{fill:var(--type-ink);stroke:var(--type-ink)}
 .where .pin{fill:var(--ink);stroke:var(--type-ink);stroke-width:2.2}
 .where .halo{fill:none;stroke:var(--ink);stroke-width:1.6}
 .where figcaption{font-size:13px;font-weight:600;margin-top:4px;opacity:.92;text-align:right}
-.postal{font-weight:400;color:var(--ink2)}
-.seg-inline{display:none}
-.town{grid-column:1/3;margin:2px 0 0;font:700 clamp(40px,7.5vw,84px)/.95 var(--display);letter-spacing:-.03em;text-wrap:balance}
-.sold{margin:0;font-size:14px;font-weight:600;white-space:nowrap;padding:3px 11px;border:1.5px solid currentColor;border-radius:999px}
+.town{grid-column:1;margin:2px 0 0;font:700 clamp(40px,7.5vw,84px)/.95 var(--display);letter-spacing:-.03em;text-wrap:balance}
+
+/* pills: small labels for facts about the sale and for the result */
+.pills,.result{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.pills{grid-column:1;margin-top:clamp(10px,1.6vw,18px)}
+.pill{display:inline-block;line-height:24px;min-height:28px;padding:1px 12px;border:1.5px solid currentColor;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.band .pill.solid{background:var(--type-ink);color:var(--type);border-color:var(--type-ink)}
+.pill.good{background:var(--good);border-color:var(--good);color:#fff}
+.pill.ok{background:var(--ink);border-color:var(--ink);color:#fff}
+.pill.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+
+/* progress pips */
+.tally{align-items:center}
+.pips{display:flex;gap:6px}
+.pips i{width:12px;height:12px;border-radius:50%;background:rgb(255 255 255 / .22)}
+.pips i.now{background:transparent;box-shadow:inset 0 0 0 2px #fff}
+.pips i.good{background:#5fd3c4}.pips i.ok{background:#fff}.pips i.bad{background:#ff8a7a}
 
 /* sheet body */
 .body{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(20px,4vw,56px);padding-block:clamp(18px,3vw,36px)}
@@ -97,10 +108,9 @@ input[type=range]:focus-visible{outline:3px solid var(--ink);outline-offset:4px;
 .reveal p{margin:0}
 .actual-label{font-weight:600;color:var(--ink2)}
 .actual{font:700 clamp(44px,6.4vw,68px)/1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin-top:4px!important}
-.off{margin-top:10px!important;font-size:18px}
-.off b{font-weight:800}
-.pts{margin-top:4px!important;font:700 22px var(--display)}
-.pts.good{color:var(--good)}.pts.bad{color:var(--bad)}
+.result{margin-top:14px}
+.result .pill{line-height:30px;font-size:16px;padding:0 14px}
+.verdict{margin-top:10px!important;font:700 20px var(--display);letter-spacing:-.01em}
 
 /* comparables */
 .comps{padding-bottom:clamp(28px,4vw,48px)}
@@ -122,6 +132,7 @@ input[type=range]:focus-visible{outline:3px solid var(--ink);outline-offset:4px;
 .rounds td{padding:12px 12px 12px 0;border-bottom:1px solid var(--rule);white-space:nowrap}
 .rounds td:first-child{white-space:normal;font-weight:600}
 .rounds td small{display:block;font-weight:500;color:var(--ink2)}
+.rounds .pill{min-height:26px;font-size:14px}
 .rounds .chip{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:1px}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px;align-items:center}
 .copy-wrap{position:relative;display:inline-flex}
@@ -159,12 +170,14 @@ input[type=range]:focus-visible{outline:3px solid var(--ink);outline-offset:4px;
   .ask{font-size:20px}
   .typed{font-size:32px}
   .step{inline-size:44px;block-size:44px}
-  .tally{gap:12px;font-size:14px}
+  .tally{gap:10px;font-size:14px}
+  .mark{font-size:19px}
+  .pips{gap:5px}.pips i{width:10px;height:10px}
   .where figcaption{display:none}
-  .where{width:96px;margin-left:4px}
-  .sold{grid-row:3;grid-column:1/3;justify-self:start;margin-top:6px}
-  .postal,.dnames,#segmentRow,#blockRow{display:none}
-  .seg-inline{display:inline}
+  .where{width:96px;margin-left:4px;align-self:start}
+  .pills{grid-column:1/-1;gap:6px}
+  .pill{font-size:13px;min-height:26px;padding:1px 10px}
+  .dnames,#blockRow{display:none}
   .rounds{font-size:14px}
   .rounds th:nth-child(4),.rounds td:nth-child(4){display:none}
 }
