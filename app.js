@@ -136,7 +136,9 @@ function showRound(){
   $("sheet").hidden = false; $("summary").hidden = true; $("loading").hidden = true;
   window.scrollTo({top: 0, behavior: "instant"});
   $("slider").focus({preventScroll: true});
+  roundShownAt = performance.now();
 }
+let roundShownAt = 0;
 
 function verdictFor(err){
   const a = Math.abs(err);
@@ -237,7 +239,7 @@ function newGame(){
 /* ---------- copy score (Async Clipboard, visible + announced feedback) ---------- */
 let bubbleTimer;
 async function copyScore(){
-  const lines = game.done.map(d => `${d.err > 0 ? "+" : "−"}${(Math.abs(d.err) * 100).toFixed(0)}%`).join("  ");
+  const lines = game.done.map(d => { const p = Math.round(Math.abs(d.err) * 100); return p === 0 ? "0%" : `${d.err > 0 ? "+" : "−"}${p}%`; }).join("  ");
   const text = `Guess The HDB Price: ${game.score.toLocaleString("en-SG")}/5,000\n${lines}\n${location.origin}${location.pathname}`;
   let ok = true;
   try { await navigator.clipboard.writeText(text); } catch (e) { ok = false; }
@@ -249,7 +251,12 @@ async function copyScore(){
 function init(){
   $("slider").addEventListener("input", e => setGuess(toPrice(+e.target.value), "slider"));
   // Range inputs don't take part in implicit form submission, so Enter on the slider locks in explicitly.
-  $("slider").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); $("guess").requestSubmit(); } });
+  // Ignore key repeat and Enter right after a round appears, so a double press on "Next flat" can't lock in the new flat.
+  $("slider").addEventListener("keydown", e => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (!e.repeat && performance.now() - roundShownAt > 350) $("guess").requestSubmit();
+  });
   $("typed").addEventListener("input", e => { const p = parsePrice(e.target.value); if (p) setGuess(p, "typed"); });
   $("typed").addEventListener("blur", () => setGuess(game.guess));
   $("typed").addEventListener("focus", e => e.target.select());

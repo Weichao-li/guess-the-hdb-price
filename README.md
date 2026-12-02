@@ -11,7 +11,7 @@ Every flat is a real registered transaction from HDB's [resale flat prices datas
 The data.gov.sg API rate-limits anonymous callers after a few quick requests, which is too tight for a game that needs thousands of flats for comparisons. So:
 
 - `tools/fetch_resales.py` pages through the API politely (backing off on HTTP 429) and writes the last 12 months to `data/resales.json` in a compact column format (about 24,000 sales).
-- `.github/workflows/refresh-data.yml` runs that script every Monday and commits the new snapshot, so the game stays current without a server.
+- `.github/workflows/pages.yml` runs that script every Monday, commits the new snapshot and redeploys GitHub Pages in the same run (a bot commit alone would not trigger a deploy). It also deploys on every push to `main`.
 - On load, the page also makes **one live API call** for the 100 newest sales and adds any that aren't in the snapshot yet. If that call is rate limited, the game just uses the snapshot.
 
 ## Product thinking
