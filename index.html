@@ -61,7 +61,7 @@
       <section class="nearby" id="nearby" aria-labelledby="nearTitle" hidden>
         <div class="near-head">
           <h2 id="nearTitle">Nearby</h2>
-          <a class="pill sv" id="streetView" target="_blank" rel="noopener" hidden>See the block on Street View<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4h9v9M16 4 5 15"/></svg></a>
+          <button class="pill sv" id="streetView" type="button" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="5" r="2.2"/><path d="M7.5 17.5v-5H6V10a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2.5h-1.5v5"/></svg>Street View of the block</button>
         </div>
         <ul id="nearList"></ul>
         <p class="near-note">Straight-line distance from the block. <span id="photoCredits"></span></p>
@@ -133,6 +133,14 @@
     <p class="load-title">Opening the brochure…</p>
     <p id="loadMsg">Loading 12 months of real HDB resale transactions.</p>
   </section>
+  <dialog class="viewer" id="viewer" closedby="any" aria-labelledby="viewerTitle">
+    <div class="viewer-head">
+      <h2 id="viewerTitle"></h2>
+      <form method="dialog"><button class="viewer-x" aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button></form>
+    </div>
+    <div class="viewer-media" id="viewerMedia"></div>
+    <p class="viewer-cap" id="viewerCap"></p>
+  </dialog>
 </main>
 
 <footer class="foot">

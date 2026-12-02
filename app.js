@@ -280,18 +280,53 @@ const ICONS = {
   hawker: '<path d="M3 10h14a7 6 0 0 1-14 0z"/><path d="M7.5 7c0-1.5 1.5-1.5 1.5-3M11.5 7c0-1.5 1.5-1.5 1.5-3"/>'
 };
 const distText = m => m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`;
-const photoUrl = file => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=240`;
+const photoUrl = (file, w = 240) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=${w}`;
+
+/* ---------- viewer: a facility photo, or Street View at the block, in a modal dialog ---------- */
+function openViewer(title, media, caption){
+  $("viewerTitle").textContent = title;
+  $("viewerMedia").replaceChildren(media);
+  $("viewerCap").replaceChildren(...caption);
+  $("viewer").showModal();
+}
+function link(text, href){ return Object.assign(document.createElement("a"), {textContent: text, href, target: "_blank", rel: "noopener"}); }
+function showPhoto(name, [file, author, licence]){
+  const img = Object.assign(document.createElement("img"), {src: photoUrl(file, 1280), alt: `Photo of ${name}`, decoding: "async"});
+  openViewer(name, img, [`Photo: ${author || "unknown author"}, ${licence}. `, link("View on Wikimedia Commons", photoPage(file))]);
+}
+function showStreetView(){
+  const {lat, lon, label} = $("streetView").dataset;
+  // Google's own Street View player. Where it has no imagery it says so, and the Maps link below still works.
+  const frame = Object.assign(document.createElement("iframe"), {
+    src: `https://www.google.com/maps?layer=c&cbll=${lat},${lon}&cbp=11,0,0,0,0&output=svembed`,
+    title: `Street View near ${label}`, allowFullscreen: true});
+  openViewer(`Street View near ${label}`, frame, ["Imagery from Google: the nearest panorama to the block, which is sometimes a visitor's photo sphere. Drag to look around. ",
+    link("Open in Google Maps", `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`)]);
+}
+function initViewer(){
+  const v = $("viewer");
+  // Light dismiss for browsers without closedby (Safari): a backdrop click lands on the dialog itself, outside its box.
+  if (!("closedBy" in HTMLDialogElement.prototype)) v.addEventListener("click", e => {
+    if (e.target !== v) return;
+    const r = v.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) v.close();
+  });
+  v.addEventListener("close", () => $("viewerMedia").replaceChildren());   // stop the iframe or big image
+  $("streetView").addEventListener("click", showStreetView);
+}
 const photoPage = file => `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file.replaceAll(" ", "_"))}`;
-function renderNearby(hit){
+function renderNearby(hit, label){
   const F = places.facilities, P = places.photos || {}, credits = [];
   const item = (kind, idx, name, dist, sub) => {
     const li = document.createElement("li"), photo = (P[kind] || [])[idx];
     if (photo){
       // A photo from Wikimedia Commons, linked to its file page; author and licence go in the credit line.
       const [file, author, licence] = photo;
-      const a = Object.assign(document.createElement("a"), {href: photoPage(file), target: "_blank", rel: "noopener", className: "near-photo"});
-      a.append(Object.assign(document.createElement("img"), {src: photoUrl(file), alt: `Photo of ${name}`, loading: "lazy", decoding: "async", width: 72, height: 54}));
-      li.append(a);
+      const btn = Object.assign(document.createElement("button"), {type: "button", className: "near-photo"});
+      btn.setAttribute("aria-label", `Enlarge photo of ${name}`);
+      btn.append(Object.assign(document.createElement("img"), {src: photoUrl(file, 320), alt: "", loading: "lazy", decoding: "async", width: 96, height: 72}));
+      btn.addEventListener("click", () => showPhoto(name, photo));
+      li.append(btn);
       credits.push(`${name}: ${author || "unknown author"}, ${licence}`);
     } else {
       li.insertAdjacentHTML("beforeend", `<span class="near-icon"><svg viewBox="0 0 20 20" aria-hidden="true">${ICONS[kind]}</svg></span>`);
@@ -311,7 +346,7 @@ function renderNearby(hit){
   $("photoCredits").textContent = credits.length ? `Photos from Wikimedia Commons. ${credits.join("; ")}.` : "";
   // Google Street View at the block (a plain Maps URL: no API key, opens in Google Maps).
   const m = places.map, lon = hit[1] / (m.cos * m.k) + m.lon0, lat = m.lat1 - hit[2] / m.k;
-  $("streetView").href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lon.toFixed(6)}`;
+  Object.assign($("streetView").dataset, {lat: lat.toFixed(6), lon: lon.toFixed(6), label: label || "the block"});
   $("streetView").hidden = !m.k;
   $("nearby").hidden = false;
 }
@@ -346,7 +381,7 @@ function renderPlace(f){
     pill.title = `Postal district D${String(d).padStart(2, "0")}`;
     pill.hidden = false;
   }
-  if (places.facilities && hit.length >= 15) renderNearby(hit);
+  if (places.facilities && hit.length >= 15) renderNearby(hit, `Blk ${f.block} ${title(f.street)}`);
   if (hit[4]){
     $("blockFacts").textContent = `Built ${hit[4]}` + (hit[5] ? `, ${hit[5]} storeys` : "");
     $("blockRow").hidden = false;
@@ -562,6 +597,7 @@ function init(){
   $("copy").addEventListener("click", copyScore);
   const ro = new ResizeObserver(drawChart); ro.observe($("chart"));
 
+  initViewer();
   loadPlaces();
   loadData().then(() => { initTownPicker(); newGame(); mergeLive(); }).catch(() => {
     $("loadMsg").textContent = "Couldn't load the sales data. Check your connection and reload the page.";

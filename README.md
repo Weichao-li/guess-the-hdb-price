@@ -38,7 +38,7 @@ From the Project 2 brief: start with why, not with the API.
 - Pills under the town name show when it sold, whether the town is a mature or non-mature estate (HDB's town classification from before its 2024 Standard, Plus and Prime model) and the postal district (from the first two digits of the postal code). The spec table adds the block's year built and height.
 - Five pips in the top bar fill in with each result: green for 700+ points, navy for the middle, red for 200 or less.
 - The floor plan is a typical layout for the flat type (bedrooms in a row, clustered bathrooms, open living and dining, kitchen with service yard, household shelter by the door), drawn by us and scaled to the flat's real floor area on a 1 m grid. It isn't the unit's actual plan: HDB doesn't publish per-unit plans as open data, and its own plan images are copyrighted.
-- "Nearby" lists the closest MRT or LRT station, primary school (and how many are within 1 km), mall and hawker centre, with straight-line distances from the block and a photo where one exists. A link opens Google Street View at the block (a plain Google Maps link, so no API key is needed).
+- "Nearby" lists the closest MRT or LRT station, primary school (and how many are within 1 km), mall and hawker centre, with straight-line distances from the block and a photo where one exists. Tap a photo to see it large, with its credit. "Street View of the block" opens Google's Street View player in the page at the nearest panorama (Google's key-free embed, so it can land on a visitor's photo sphere; an Open in Google Maps link is always there).
 
 ## Built with
 
