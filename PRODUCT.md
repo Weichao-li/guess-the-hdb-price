@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-> Inferred from the course brief (Agentic Engineering deck, slides 43-47) and the user's instructions; the user asked for full autonomy and no questions, so no interview round was run. Items marked (inferred) are not user-confirmed.
+> The user chose this idea from a shortlist and named it "Guess The HDB Price". Other facts are inferred from the course brief (Agentic Engineering deck, slides 43-47) because the user asked for full autonomy; items marked (inferred) are not user-confirmed.
 
 ## Platform
 
@@ -10,42 +10,43 @@ web
 
 ## Stack
 
-delegated: plain static HTML/CSS/JS in one `index.html`, no build step, because the deploy target is GitHub Pages and the brief is a first deployed site.
+delegated: static HTML/CSS/JS with no build step, hosted on GitHub Pages. The user explicitly declined the astryx design system; impeccable and modern-web-guidance guide the build. A weekly GitHub Action refreshes the data snapshot.
 
 ## Users
 
-People in Singapore with a spare minute (in a queue, on the MRT, at a desk) who like a quick guessing game, and classmates of the course reviewing the project. (inferred)
+People in Singapore, most of whom live in, grew up in, or are shopping for an HDB flat, and who have strong opinions about what flats "should" cost. Course classmates reviewing Project 2. (inferred)
 
 ## Product Purpose
 
-"Which One Lah?" is a higher-or-lower game played on live Singapore sensor data: two places, one live reading each (air temperature, humidity, wind, PM2.5, free taxis within 1 km), pick the higher. Success is a player who plays several rounds and comes away knowing something true about how much the island varies right now. It also fulfils Project 2: a front-end app on external APIs, on GitHub, published with GitHub Pages.
+Guess The HDB Price is a guessing game built on real HDB resale transactions. Each round shows one flat that actually sold: town, flat type, block and street, storey range, floor area, model, lease left, month sold. The player guesses the price, then sees the real price, how close they were, and where that flat sits among similar recent sales in the same town. A game is five flats. Success: players learn how much town, lease, size and storey move prices, and want to play again or share their score.
 
 ## Positioning
 
-The answers are live: the same pair can flip between rounds, and every number is a government sensor reading from minutes ago. Static higher-or-lower games cannot claim that.
+Every flat is a real registered sale from the government's resale dataset, and the reveal puts it in context against its actual neighbours. No made-up listings, no agent estimates.
 
 ## Operating Context
 
-Played on phones first and on laptops; one-handed taps or A/B and arrow keys. Sessions are short (a streak of a few rounds). Data comes from data.gov.sg real-time APIs with no key; feeds can be slow, partial, or down.
+Phone first, played in a minute or two, often sent to friends or family in a chat. Data: data.gov.sg datastore API, which rate-limits unauthenticated clients after a few quick requests. The page loads a same-origin snapshot of the last 12 months (refreshed weekly by a GitHub Action from that API) and makes one live API call for the newest sales, falling back silently to the snapshot.
 
 ## Capabilities and Constraints
 
-- Five feeds: v2 air-temperature, relative-humidity, wind-speed, pm25; v1 taxi-availability (about 4,000 points).
-- Single static page; no backend, no accounts. Best streak stored in localStorage.
-- Must degrade per feed: a missing feed removes its rounds, not the game.
-- Singlish flavour in copy ("lah", "shiok") is part of the voice. (inferred)
+- Real fields only: month, town, flat_type, block, street_name, storey_range, floor_area_sqm, flat_model, lease_commence_date, remaining_lease, resale_price.
+- Scoring is by percentage error; close guesses score high, wild ones near zero.
+- Comparable sales: same town and flat type within the snapshot window.
+- No accounts, no backend. Best score in localStorage.
+- Must not present the game as valuation advice.
 
 ## Evidence on Hand
 
-Only live API data. No testimonials, user counts or press exist; none may be invented.
+Only the dataset itself (about 246k sales since 2017; about 25k in the last 12 months). No testimonials, users, or press exist; none may be invented.
 
 ## Product Principles
 
-1. The data is the game: every claim on screen is a live reading with its unit.
-2. Fair calls: no rounds decided by sensor noise.
-3. One tap to play, one tap to go again.
-4. Local, playful voice; never at the expense of the true number.
+1. Every number is a real sale, labelled with its month.
+2. The reveal teaches: show why, not just how wrong.
+3. One thumb, one minute: guessing must be fast and precise on a phone.
+4. Local and playful in voice, exact in figures.
 
 ## Accessibility & Inclusion
 
-WCAG AA contrast, full keyboard play, reduced-motion respected, readable at 360px.
+WCAG AA contrast, full keyboard play, reduced motion respected, readable at 360px, prices formatted for en-SG.

@@ -1,40 +1,43 @@
-# Which One Lah?
+# Guess The HDB Price
 
-A higher-or-lower game played on **live Singapore data**. Each round puts two places side by side: which is hotter right now, more humid, windier, hazier, or has more free taxis nearby? Pick one and the real readings are revealed. Keep the streak going.
+Five real HDB resale flats. For each one you see the town, flat type, address, storey, floor area, model and lease left, and you guess what it sold for. Then the real price is revealed, with how far off you were and where that flat sits among every similar sale in the same town over the last year.
 
-**Play it:** https://weichao-li.github.io/which-one-lah/
+**Play:** https://weichao-li.github.io/guess-the-hdb-price/
 
-The map behind the game is drawn only from the live position of every available taxi in Singapore, so the island's shape (and where the taxis are waiting) is redrawn from the data each time.
+## Where the data comes from
 
-## Data sources
+Every flat is a real registered transaction from HDB's [resale flat prices dataset](https://data.gov.sg/datasets/d_8b84c4ee58e3cfc0ece0d773c8ca6abc/view) on data.gov.sg (about 246,000 sales since 2017).
 
-All from [data.gov.sg](https://data.gov.sg/) real-time APIs. No account or API key needed, and they allow cross-origin requests, so the whole app is a single static page.
+The data.gov.sg API rate-limits anonymous callers after a few quick requests, which is too tight for a game that needs thousands of flats for comparisons. So:
 
-| Round | Feed | Updates |
-| --- | --- | --- |
-| Hotter / cooler | `v2/real-time/api/air-temperature` | every minute, ~17 stations |
-| More humid | `v2/real-time/api/relative-humidity` | every minute, ~17 stations |
-| Windier | `v2/real-time/api/wind-speed` | every minute, ~18 stations |
-| Hazier air | `v2/real-time/api/pm25` | hourly, 5 regions |
-| More free taxis | `v1/transport/taxi-availability` | every 30 s, ~4,000 taxis counted within 1 km of 18 landmarks |
+- `tools/fetch_resales.py` pages through the API politely (backing off on HTTP 429) and writes the last 12 months to `data/resales.json` in a compact column format (about 24,000 sales).
+- `.github/workflows/refresh-data.yml` runs that script every Monday and commits the new snapshot, so the game stays current without a server.
+- On load, the page also makes **one live API call** for the 100 newest sales and adds any that aren't in the snapshot yet. If that call is rate limited, the game just uses the snapshot.
 
 ## Product thinking
 
-This started from the Project 2 brief: build a front-end app on external data via APIs. Before writing any code, the questions were:
+From the Project 2 brief: start with why, not with the API.
 
-- **Why does it need to exist?** Weather and transport dashboards for Singapore already exist, and most people glance at them once. A game makes you *guess* first, which is what makes a number stick: you find out that Pulau Ubin is breezier than Orchard, or that the free taxis gather at the airport. Honest answer: partly "because the API was there", and it's a playful way to explore it.
-- **Who is it for?** People in Singapore with a spare minute (queueing, on the MRT) and anyone curious about how much the island varies across its 50 km.
-- **What was considered?** A "should I run for the bus?" helper (bus arrivals + rain). It's useful, but it has been built many times (busrouter, arrival apps). A taxi heatmap and a causeway monitor were also past examples. A game on the same feeds felt fresher.
-- **Existing solutions?** Higher-or-lower games exist on static data (search volumes, populations). We didn't find one on *live* city sensor data, where the right answer can change between rounds.
-- **What do we still need to find out?** Whether near-tie rounds feel unfair, and whether some metrics are too predictable (the North is often hazier, taxis are always at Changi). The game varies metrics each round and makes pairs closer as your streak grows.
+- **Why does it need to exist?** Everyone in Singapore has an opinion about what HDB flats "should" cost, and most are wrong in interesting ways. Guessing first, then seeing the real price beside its neighbours, teaches how much town, lease, size and storey matter better than a table of medians does.
+- **Who is it for?** People who live in, grew up in, or are shopping for an HDB flat, playing for a minute and sending their score to family or friends.
+- **What was considered?** A live-weather higher-or-lower game, a "run for the bus?" helper and a Grab/TADA/Gojek fare comparer. The fare comparer was dropped because none of those apps publishes real fares (Grab's partner API only gives a range). The weather game was built and then shelved in favour of this.
+- **Existing solutions?** Property portals and HDB's own resale price tools answer "what is it worth?", but you have to already be looking. Nothing turns the open data into a game you'd play for fun.
+- **What we still need to find out:** whether five flats is the right length, and whether players want a shared daily set to compare scores.
 
-## How it works
+## How it plays
 
-- `index.html` is the whole app: HTML, CSS and plain JavaScript, with no build step.
-- On load it fetches all five feeds in parallel. If one fails, its rounds are skipped. If all fail, the page shows a retry state.
-- Pairs are chosen from readings that differ. Early rounds pick wide gaps; as the streak grows, the pool slides toward the closest calls.
-- Data refreshes between rounds once it's more than 5 minutes old.
-- Best streak is kept in `localStorage`.
+- Five flats per game, from five different towns and at least three flat types.
+- Guess with the slider (logarithmic, $150k to $2M), the ± buttons ($10k steps), or by typing (`520k`, `1.1m` and `520` all work). Enter locks in.
+- Score per flat: 1,000 for an exact guess, falling linearly to 0 at 50% off. Maximum 5,000.
+- The reveal plots the flat against every sale of the same type in the same town over the last 12 months, with the median and your guess marked.
+- The floor plan square is drawn to scale on a 1 m grid next to a typical 93 m² 4-room flat.
+
+## Built with
+
+- Plain HTML, CSS and JavaScript (`index.html`, `styles.css`, `app.js`), no build step, hosted on GitHub Pages.
+- Design direction, review and the design detector from [impeccable](https://github.com/pbakaus/impeccable). The look is based on an HDB launch brochure: flat-type colour codes, plans drawn to scale and spec tables. See `PRODUCT.md` and `.impeccable/`.
+- Platform patterns from Google Chrome's [modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance): a styled native range slider with `aria-valuetext`, `AbortSignal.timeout` on fetch, the Async Clipboard API with visible and announced feedback, themed browser UI, and motion only under `prefers-reduced-motion: no-preference`.
+- Fonts: Familjen Grotesk and Figtree (SIL Open Font License), self-hosted.
 
 ## Run locally
 
@@ -43,6 +46,10 @@ python -m http.server 8000
 # open http://localhost:8000
 ```
 
-## Deploy
+Refresh the data snapshot:
 
-Hosted on GitHub Pages from the `main` branch root.
+```sh
+python tools/fetch_resales.py
+```
+
+A game, not a valuation.

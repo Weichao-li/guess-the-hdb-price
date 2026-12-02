@@ -5,17 +5,17 @@ primary_target: "index.html"
 related_targets: []
 ---
 
-# Surface: index.html (Which One Lah? game)
+# Surface: index.html (Guess The HDB Price)
 
-Mode: Experience. Audience: people in Singapore with a spare minute; course classmates. Task: pick the higher of two live readings, keep a streak. Constraints: static page, live data.gov.sg feeds that can fail, phone first.
+Mode: Experience. Audience: people in Singapore with opinions about flat prices; classmates. Task: guess a real resale price, see the truth in context, five flats a game. Constraints: static page, same-origin snapshot plus one live data.gov.sg call, phone first.
 
-Unattended run: the user asked for no questions, so the decision page was not served; the assigned direction was built. Challenger verdicts: seven-segment display declined (kept: unlit ghost cells drawn as deliberately as lit ones, in the queue-number streak); movida magazine, elbow panel, silk canopy, indoor sun, shader portal declined (foreign to a kopitiam table; no discipline donated beyond the above).
+Unattended run: the user asked for no questions, so the decision page was not served and the assigned direction was built.
 
 ## Direction contract
 
-THESIS: the game is played on a kopitiam table, two orders set down side by side and you call which one. Refuses the category default of a dark game-show card UI with a VS badge.
-OWN-WORLD: white Carrara-ish marble ground with faint grey veins; rooster-bowl palette: porcelain white, rooster red, banana-leaf green used only as small accents, ink black; contestants as round porcelain bowls seen from above with a painted rim band; newsprint placemat in warm grey with black ink dots; queue-number display with red lit digits over ghost cells. Condensed signboard display face, sturdy text face.
-STORY: player reads the question off the drinks-board strip, taps a bowl, sees both live numbers fill in, learns the gap, taps again.
-FIRST VIEWPORT: top strip = drinks-board question in red condensed caps on white with the queue-number streak at right; centre = two large bowls side by side (each ~45% width), place name inside the rim, number large in the well; below/right = newsprint placemat map rotated -2deg with the two places pinned; primary action = the bowls themselves, then a red "Next order" button directly under them.
-FORM: candidate 5 of 7 (kopitiam table); seed:83b1a9c5343bf8d0
+THESIS: each round is a unit sheet from an HDB launch brochure: the flat drawn to scale, its facts in a spec table, and the price row left blank for you to fill in. Refuses the category default of a property-portal listing card with a photo carousel.
+OWN-WORLD: glossy white brochure paper, navy ink, and the brochure's flat-type colour code carried as large flat fields (3-room teal, 4-room blue, 5-room violet, executive coral, 2-room sage, multi-generation gold); a to-scale floor-plan square on a 1 m grid; ruled spec tables; price figures in a heavy grotesk with tabular numerals.
+STORY: the player reads the sheet, drags or types a guess, locks it in, sees the real price, their error and points, and the flat's place among same-town same-type sales; after five, a summary they can copy and send.
+FIRST VIEWPORT: top bar with wordmark, flat counter and score; a full-width flat-type colour band carrying town and flat type in large type; beneath it the plan square (left) and spec table (right); the guess bar (price readout, slider, steppers, Lock in) directly under them and inside the first screen on a phone.
+FORM: candidate 5 of 7 (HDB launch brochure); seed:ba52442b1500bcab
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
