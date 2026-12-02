@@ -12,6 +12,7 @@ The data.gov.sg API rate-limits anonymous callers after a few quick requests, wh
 
 - `tools/fetch_resales.py` pages through the API politely (backing off on HTTP 429) and writes the last 12 months to `data/resales.json` in a compact column format (about 24,000 sales).
 - `.github/workflows/pages.yml` runs that script every Monday, commits the new snapshot and redeploys GitHub Pages in the same run (a bot commit alone would not trigger a deploy). It also deploys on every push to `main`.
+- `tools/build_places.py` builds `data/places.json`: a Singapore planning-area map and the postal code, position, year built and height of every HDB block. It joins three more data.gov.sg datasets: [HDB Existing Building](https://data.gov.sg/datasets/d_16b157c52ed637edd6ba1232e026258d/view) (footprints and postal codes), [HDB Property Information](https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view) (street names, year built, floors) and the [Master Plan 2019 Planning Area Boundary](https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view). The building dataset names streets by code, so each street name is matched to the code whose block numbers overlap it most. 8,068 of the 8,069 addresses in the snapshot are placed.
 - On load, the page also makes **one live API call** for the 100 newest sales and adds any that aren't in the snapshot yet. If that call is rate limited, the game just uses the snapshot.
 
 ## Product thinking
@@ -30,6 +31,8 @@ From the Project 2 brief: start with why, not with the API.
 - Guess with the slider (logarithmic, $150k to $2M), the ± buttons ($10k steps), or by typing (`520k`, `1.1m` and `520` all work). Enter locks in.
 - Score per flat: 1,000 for an exact guess, falling linearly to 0 at 50% off. Maximum 5,000.
 - The reveal plots the flat against every sale of the same type in the same town over the last 12 months, with the median and your guess marked.
+- A locator map in the header shows the planning area and the block's spot in Singapore.
+- The spec table adds the postal district (from the first two digits of the postal code), the URA market segment and the block's year built and height. URA's segments: CCR is postal districts 9, 10 and 11 plus the Downtown Core and Sentosa; RCR is the rest of the Central Region; OCR is everywhere else. URA defines these for private homes, so for HDB flats they're a location guide, not an official HDB category.
 - The floor plan square is drawn to scale on a 1 m grid next to a typical 93 m² 4-room flat.
 
 ## Built with
@@ -46,10 +49,11 @@ python -m http.server 8000
 # open http://localhost:8000
 ```
 
-Refresh the data snapshot:
+Refresh the data:
 
 ```sh
 python tools/fetch_resales.py
+python tools/build_places.py
 ```
 
 A game, not a valuation.

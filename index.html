@@ -9,6 +9,7 @@
 <link rel="preload" href="assets/fonts/familjen-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="data/resales.json" as="fetch" crossorigin>
+<link rel="preload" href="data/places.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="styles.css">
 <script src="app.js" defer></script>
 </head>
@@ -30,6 +31,10 @@
         <p class="type" id="ftype"></p>
         <h1 class="town" id="town"></h1>
         <p class="sold" id="sold"></p>
+        <figure class="where" id="where" hidden>
+          <svg id="map" role="img"></svg>
+          <figcaption id="whereCap"></figcaption>
+        </figure>
       </div>
     </div>
 
@@ -43,6 +48,9 @@
         <table class="spec">
           <tbody>
             <tr><th scope="row">Address</th><td id="addr"></td></tr>
+            <tr id="districtRow" hidden><th scope="row">District</th><td id="district"></td></tr>
+            <tr id="segmentRow" hidden><th scope="row">Market segment</th><td id="segment"></td></tr>
+            <tr id="blockRow" hidden><th scope="row">Block</th><td id="blockFacts"></td></tr>
             <tr><th scope="row">Storey</th><td id="storey"></td></tr>
             <tr><th scope="row">Floor area</th><td id="area"></td></tr>
             <tr><th scope="row">Model</th><td id="model"></td></tr>
@@ -105,7 +113,7 @@
 
 <footer class="foot">
   <div class="foot-in">
-    <p>Every flat is a real sale from HDB's resale price records on <a href="https://data.gov.sg/datasets/d_8b84c4ee58e3cfc0ece0d773c8ca6abc/view">data.gov.sg</a>. <span id="dataNote"></span></p>
+    <p>Every flat is a real sale from HDB's resale price records on <a href="https://data.gov.sg/datasets/d_8b84c4ee58e3cfc0ece0d773c8ca6abc/view">data.gov.sg</a>. Block locations, postal codes and the map come from data.gov.sg's <a href="https://data.gov.sg/datasets/d_16b157c52ed637edd6ba1232e026258d/view">HDB Existing Building</a>, <a href="https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view">HDB Property Information</a> and <a href="https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view">Master Plan 2019 Planning Area Boundary</a> datasets. Market segment uses URA's private-housing regions (CCR, RCR, OCR) as a location guide. <span id="dataNote"></span></p>
     <p>A game, not a valuation. <a href="https://github.com/Weichao-li/guess-the-hdb-price">Source on GitHub</a>.</p>
   </div>
 </footer>

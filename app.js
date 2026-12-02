@@ -14,7 +14,28 @@ const compact = new Intl.NumberFormat("en-SG", {style: "currency", currency: "SG
 const monthFmt = new Intl.DateTimeFormat("en-SG", {month: "long", year: "numeric"});
 const $ = id => document.getElementById(id);
 
-let flats = [], newestMonth = "", game = null;
+let flats = [], newestMonth = "", game = null, places = null;
+
+// Postal district from the first two digits of the postal code (URA's sector table), with its usual areas.
+const DISTRICTS = [
+  ["01 02 03 04 05 06", "Raffles Place, Cecil, Marina"], ["07 08", "Anson, Tanjong Pagar"], ["14 15 16", "Queenstown, Tiong Bahru"],
+  ["09 10", "Telok Blangah, HarbourFront"], ["11 12 13", "Pasir Panjang, Clementi"], ["17", "High Street, Beach Road"],
+  ["18 19", "Middle Road, Golden Mile"], ["20 21", "Little India, Farrer Park"], ["22 23", "Orchard, River Valley"],
+  ["24 25 26 27", "Bukit Timah, Holland, Tanglin"], ["28 29 30", "Novena, Thomson"], ["31 32 33", "Balestier, Toa Payoh"],
+  ["34 35 36 37", "MacPherson, Braddell"], ["38 39 40 41", "Geylang, Eunos"], ["42 43 44 45", "Katong, Joo Chiat, Marine Parade"],
+  ["46 47 48", "Bedok, Upper East Coast"], ["49 50 81", "Loyang, Changi"], ["51 52", "Tampines, Pasir Ris"],
+  ["53 54 55 82", "Serangoon, Hougang, Punggol, Sengkang"], ["56 57", "Bishan, Ang Mo Kio"], ["58 59", "Upper Bukit Timah, Ulu Pandan"],
+  ["60 61 62 63 64", "Jurong, Boon Lay"], ["65 66 67 68", "Bukit Batok, Bukit Panjang, Choa Chu Kang"], ["69 70 71", "Lim Chu Kang, Tengah"],
+  ["72 73", "Woodlands, Kranji"], ["77 78", "Upper Thomson, Springleaf"], ["75 76", "Yishun, Sembawang"], ["79 80", "Seletar"]
+];
+const SECTOR = {};
+DISTRICTS.forEach(([sectors], i) => sectors.split(" ").forEach(s => SECTOR[s] = i + 1));
+// URA's market segments: CCR is postal districts 9, 10 and 11 plus the Downtown Core and Sentosa;
+// RCR is the rest of the Central Region; OCR is everywhere outside it.
+function segmentOf(district, area){
+  if ([9, 10, 11].includes(district) || area.n === "Downtown Core" || area.n === "Southern Islands") return ["CCR", "Core Central Region"];
+  return area.r === "Central" ? ["RCR", "Rest of Central Region"] : ["OCR", "Outside Central Region"];
+}
 
 /* ---------- data ---------- */
 function title(s){ return s.toLowerCase().replace(/(^|[\s/(-])([a-z])/g, (_, p, c) => p + c.toUpperCase()); }
@@ -64,6 +85,17 @@ async function mergeLive(){
     flats.push(...fresh);
     $("dataNote").textContent = snapNote + (fresh.length ? `, plus ${fresh.length} newer sales fetched live just now.` : ", and checked live just now.");
   } catch (e) { /* keep the snapshot note */ }
+}
+
+// Where every HDB block is (built by tools/build_places.py). Optional: the game plays without it.
+async function loadPlaces(){
+  try {
+    const r = await fetch("data/places.json");
+    if (!r.ok) return;
+    places = await r.json();
+    places.mapSvg = places.map.areas.map((a, i) => `<path data-i="${i}" d="${a.d}"/>`).join("");
+    if (game && !$("sheet").hidden) renderPlace(game.flats[game.i]);
+  } catch (e) { /* no map, the rest of the game is unaffected */ }
 }
 
 /* ---------- picking five flats ---------- */
@@ -117,6 +149,46 @@ function planSvg(area){
   svg.setAttribute("aria-label", `Floor plan outline, ${Math.round(area)} square metres, beside a typical 93 square metre 4-room flat`);
 }
 
+function renderPlace(f){
+  const rows = ["districtRow", "segmentRow", "blockRow"];
+  rows.forEach(id => $(id).hidden = true);
+  $("where").hidden = true;
+  if (!places) return;
+  const hit = places.addr[`${f.block}|${f.street}`];
+  const areas = places.map.areas;
+  // A block we can't place (say a brand-new one from the live call) falls back to its town's planning area.
+  // Central Area has no planning area of that name; Kallang/Whampoa is mostly in Kallang.
+  const townArea = {"CENTRAL AREA": "Outram", "KALLANG/WHAMPOA": "Kallang"}[f.town] || title(f.town);
+  const ai = hit && hit[3] >= 0 ? hit[3] : areas.findIndex(a => a.n === townArea);
+  const area = areas[ai];
+  if (!area) return;
+  const svg = $("map");
+  svg.setAttribute("viewBox", `-4 -4 ${places.map.w + 8} ${places.map.h + 8}`);
+  svg.innerHTML = places.mapSvg + (hit ? `<circle class="halo" cx="${hit[1]}" cy="${hit[2]}" r="9"/><circle class="pin" cx="${hit[1]}" cy="${hit[2]}" r="4.5"/>` : "");
+  svg.querySelector(`[data-i="${ai}"]`).classList.add("on");
+  svg.setAttribute("aria-label", `Map of Singapore with the ${area.n} planning area highlighted${hit ? " and the block marked" : ""}, in the ${area.r} region`);
+  $("whereCap").textContent = hit
+    ? `${area.n} planning area, ${area.r} region`
+    : `${area.n} planning area, ${area.r} region (block not mapped yet)`;
+  $("where").hidden = false;
+  if (!hit) return;
+  const d = SECTOR[hit[0].slice(0, 2)];
+  if (d){
+    const [code, name] = segmentOf(d, area);
+    // On phones the segment rides along in this row (its own row is hidden there to keep Lock in on screen).
+    $("district").replaceChildren(`D${String(d).padStart(2, "0")}`,
+      Object.assign(document.createElement("span"), {className: "dnames", textContent: `, ${DISTRICTS[d - 1][1]}`}),
+      Object.assign(document.createElement("span"), {className: "postal", textContent: ` (postal ${hit[0]})`}),
+      Object.assign(document.createElement("span"), {className: "seg-inline", textContent: `, ${code}`}));
+    $("segment").textContent = `${code}, ${name}`;
+    $("districtRow").hidden = $("segmentRow").hidden = false;
+  }
+  if (hit[4]){
+    $("blockFacts").textContent = `Built ${hit[4]}` + (hit[5] ? `, ${hit[5]} storeys` : "");
+    $("blockRow").hidden = false;
+  }
+}
+
 function showRound(){
   const f = game.flats[game.i];
   document.documentElement.style.setProperty("--type", TYPE_COLOURS[f.type]);
@@ -130,6 +202,7 @@ function showRound(){
   $("model").textContent = f.model;
   $("lease").textContent = leaveText(f.remaining, f.leaseStart);
   planSvg(f.area);
+  renderPlace(f);
   $("guess").hidden = false; $("reveal").hidden = true; $("comps").hidden = true;
   setGuess(game.lastGuess || 600_000);
   $("lock").disabled = false;
@@ -268,6 +341,7 @@ function init(){
   $("copy").addEventListener("click", copyScore);
   const ro = new ResizeObserver(drawChart); ro.observe($("chart"));
 
+  loadPlaces();
   loadData().then(() => { newGame(); mergeLive(); }).catch(() => {
     $("loadMsg").textContent = "Couldn't load the sales data. Check your connection and reload the page.";
     document.querySelector(".load-title").textContent = "The brochure didn't arrive.";

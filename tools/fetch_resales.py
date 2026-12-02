@@ -2,7 +2,7 @@
 
 Source: data.gov.sg "Resale flat prices based on registration date from Jan-2017 onwards"
 (resource d_8b84c4ee58e3cfc0ece0d773c8ca6abc). The public API is rate limited, so this
-pages slowly and backs off on HTTP 429. Run weekly by .github/workflows/refresh-data.yml.
+pages slowly and backs off on HTTP 429. Run weekly by .github/workflows/pages.yml.
 
 Output is columnar to keep the file small: repeated strings become dictionary indexes.
 """
