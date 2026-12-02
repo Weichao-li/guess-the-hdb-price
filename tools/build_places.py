@@ -1,6 +1,6 @@
-"""Build data/places.json: a Singapore planning-area map, plus where every HDB block is.
+"""Build data/places.json: a Singapore planning-area map, where every HDB block is, and what's near it.
 
-Everything here is open data from data.gov.sg (Singapore Open Data Licence):
+Block and map data are open data from data.gov.sg (Singapore Open Data Licence):
   - Master Plan 2019 Planning Area Boundary (No Sea)  d_4765db0e87b9c86336792efe8a1f7a66
   - HDB Existing Building (footprint + postal code)   d_16b157c52ed637edd6ba1232e026258d
   - HDB Property Information (street names, year built) d_17f5382f26140b1fdae0ba2ef6239d2f
@@ -8,9 +8,15 @@ Everything here is open data from data.gov.sg (Singapore Open Data Licence):
 HDB Existing Building names streets by an internal code, not by name, so each street name in
 Property Information is matched to the street code whose block numbers overlap it most.
 
+Nearby facilities (MRT and LRT stations, primary schools, malls, hawker centres) come from
+OpenStreetMap (ODbL, (c) OpenStreetMap contributors) through the Overpass API, because data.gov.sg
+has no malls dataset. Stations still under construction or only proposed are left out. Distances
+are straight-line distances from the block's footprint centre, not walking routes.
+
 For each block "BLK|STREET" the output holds: postal code, map x, map y, planning area index,
-year completed and highest floor. The game derives the postal district from the postal code
-and the URA market segment (CCR / RCR / OCR) from the district and planning area.
+year completed, highest floor, then for MRT/LRT, mall, hawker centre and primary school the index
+of the nearest one (into "facilities") and its distance in metres, then the number of primary
+schools within 1 km. The game derives the postal district from the postal code.
 
 Run: python tools/build_places.py   (re-run by .github/workflows/pages.yml every week)
 """
@@ -19,6 +25,7 @@ import io
 import json
 import math
 import time
+import urllib.parse
 import urllib.request
 from collections import defaultdict
 from datetime import date
@@ -28,6 +35,15 @@ AREAS = "d_4765db0e87b9c86336792efe8a1f7a66"
 BUILDINGS = "d_16b157c52ed637edd6ba1232e026258d"
 PROPERTY = "d_17f5382f26140b1fdae0ba2ef6239d2f"
 OUT = Path(__file__).resolve().parent.parent / "data" / "places.json"
+OVERPASS = "https://overpass-api.de/api/interpreter"
+OSM_QUERY = """[out:json][timeout:120][bbox:1.15,103.59,1.48,104.1];
+(
+  nwr["railway"="station"]["station"~"subway|light_rail"];
+  nwr["amenity"="school"]["name"~"Primary School",i];
+  nwr["shop"="mall"]["name"];
+  nwr["amenity"~"food_court|marketplace"]["name"~"Food Centre|Hawker",i];
+);
+out center tags;"""
 
 W = 400                      # map width in SVG units
 LON0, LON1 = 103.60, 104.09  # crop: mainland plus Pulau Ubin and Tekong
@@ -48,6 +64,37 @@ def download(dataset, tries=6):
             print(f"{dataset}: {e}, retrying")
             time.sleep(10 * (i + 1))
     raise RuntimeError(f"could not download {dataset}")
+
+
+def overpass(tries=5):
+    data = urllib.parse.urlencode({"data": OSM_QUERY}).encode()
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(OVERPASS, data=data, headers={"User-Agent": "guess-the-hdb-price-data/1.0"})
+            with urllib.request.urlopen(req, timeout=180) as r:
+                out = json.load(r)
+            if out.get("elements"):
+                return out["elements"]
+            print("overpass:", out.get("remark"), "retrying")
+        except Exception as e:
+            print(f"overpass: {e}, retrying")
+        time.sleep(30 * (i + 1))
+    raise RuntimeError("could not reach the Overpass API")
+
+
+def facility_kind(t):
+    if t.get("railway") == "station":
+        # Open stations carry an operator or network; skip ones under construction or only planned.
+        if any(k == "construction" or k.startswith(("proposed", "planned", "construction")) for k in t):
+            return None
+        if not (t.get("operator") or t.get("network")):
+            return None
+        return "mrt"
+    if t.get("amenity") == "school":
+        return "school"
+    if t.get("shop") == "mall":
+        return "mall"
+    return "hawker"
 
 
 def proj(lon, lat):
@@ -99,6 +146,7 @@ def main():
     areas_geo = json.loads(download(AREAS))
     buildings = json.loads(download(BUILDINGS))
     prop = list(csv.DictReader(io.StringIO(download(PROPERTY).decode("utf-8-sig"))))
+    osm = overpass()
 
     # --- map ---------------------------------------------------------------
     areas, full = [], []
@@ -118,6 +166,41 @@ def main():
             if sum(inside(x, y, r) for r in rs) % 2:
                 return i
         return -1
+
+    # --- facilities: OSM points inside Singapore (the bounding box also takes in Johor and Batam) ---
+    names = {k: [] for k in ("mrt", "mall", "hawker", "school")}
+    points = {k: [] for k in names}
+    seen = set()
+    for e in osm:
+        t = e.get("tags", {})
+        kind = facility_kind(t)
+        lat, lon = (e["lat"], e["lon"]) if "lat" in e else (e.get("center", {}).get("lat"), e.get("center", {}).get("lon"))
+        name = (t.get("name:en") or t.get("name") or "").strip()
+        if not kind or lat is None or not name:
+            continue
+        x, y = proj(lon, lat)
+        if area_of(x, y) < 0:
+            continue
+        if kind == "mrt":
+            name += " LRT" if t.get("station") == "light_rail" else " MRT"
+        if (kind, name, round(x), round(y)) in seen:     # a station is often both a node and a building
+            continue
+        seen.add((kind, name, round(x), round(y)))
+        if name not in names[kind]:
+            names[kind].append(name)
+        points[kind].append((names[kind].index(name), x, y))
+    counts = {k: len(v) for k, v in names.items()}
+    if counts["mrt"] < 120 or counts["school"] < 100 or counts["mall"] < 80 or counts["hawker"] < 50:
+        raise SystemExit(f"refusing to write: too few facilities from OpenStreetMap {counts}")
+    m_per_unit = 111_320 / K
+
+    def nearby(x, y):
+        out = []
+        for kind in ("mrt", "mall", "hawker", "school"):
+            best = min(points[kind], key=lambda p: (p[1] - x) ** 2 + (p[2] - y) ** 2)
+            out += [best[0], round(math.hypot(best[1] - x, best[2] - y) * m_per_unit / 10) * 10]
+        within = {i for i, px, py in points["school"] if math.hypot(px - x, py - y) * m_per_unit <= 1000}
+        return out + [len(within)]
 
     # --- blocks: street code -> {block: (postal, x, y)} -------------------------
     by_code = defaultdict(dict)
@@ -166,7 +249,7 @@ def main():
                 continue
             postal, x, y = hit
             addr[f"{b}|{street}"] = [postal, round(x, 1), round(y, 1), area_of(x, y),
-                                     int(r["year_completed"] or 0), int(r["max_floor_lvl"] or 0)]
+                                     int(r["year_completed"] or 0), int(r["max_floor_lvl"] or 0)] + nearby(x, y)
 
     if len(addr) < 8000:
         raise SystemExit(f"refusing to write a suspicious places file: {len(addr)} blocks located")
@@ -175,12 +258,15 @@ def main():
         "source": f"data.gov.sg datasets {AREAS}, {BUILDINGS}, {PROPERTY}",
         "fetched": date.today().isoformat(),
         "map": {"w": W, "h": H, "areas": areas},
-        "columns": ["postal", "x", "y", "area", "year_completed", "max_floor"],
+        "columns": ["postal", "x", "y", "area", "year_completed", "max_floor", "mrt", "mrt_m", "mall", "mall_m",
+                    "hawker", "hawker_m", "school", "school_m", "schools_1km"],
+        "facilities": names,
+        "facilities_source": "OpenStreetMap contributors (ODbL), via the Overpass API",
         "addr": addr,
     }
     OUT.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
     print(f"wrote {OUT}: {len(areas)} areas, {len(addr)} blocks located, "
-          f"{len(unmatched)} ambiguous street names skipped, {OUT.stat().st_size // 1024} KB")
+          f"{len(unmatched)} ambiguous street names skipped, facilities {counts}, {OUT.stat().st_size // 1024} KB")
 
 
 if __name__ == "__main__":

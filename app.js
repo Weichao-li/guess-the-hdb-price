@@ -131,23 +131,173 @@ function setGuess(p, from){
 }
 
 /* ---------- rendering ---------- */
-function planSvg(area){
-  const S = 10, W = 160, H = 160;                       // 16 m x 16 m at 10 units per metre
+// Typical layouts by flat type, drawn by us in metres (x right, y down) after the common HDB arrangement:
+// bedrooms in a row along one face, bathrooms clustered off a short corridor, an open living/dining
+// room, the kitchen with its service yard, and the household shelter ("HS") by the entrance.
+// Not any unit's actual plan; scaled to the flat's real floor area.
+//   rooms: [label, x, y, w, h, kind]   kind: bed | live | wet | open (no label, no walls to other open
+//          spaces) | ledge (outside the walls: air-con ledge, balcony)
+//   doors: [x, y, "h"|"v", width, swing]   on a horizontal or vertical wall, hinged at (x, y);
+//          swing +1/-1 is the side the leaf opens into; 0 is a doorless opening
+//   windows: [x, y, "h"|"v", length]   on outside walls
+//   furniture: [kind, x, y, w, h]   bed | sofa | table | counter
+const PLANS = {
+  "2 ROOM": {
+    rooms: [["Bedroom", 0, 0, 3.2, 3.4, "bed"], ["Bath", 3.2, 0, 1.4, 2, "wet"], ["HS", 3.2, 2, 1.4, 1.4, "wet"],
+      ["Living / dining", 0, 3.4, 4.6, 3.6, "live"], ["Kitchen", 4.6, .6, 2.2, 3.6, "wet"], ["Yard", 4.6, 4.2, 1.6, 1.2, "wet"]],
+    doors: [[1.4, 3.4, "h", .8, -1], [3.2, .3, "v", .7, 1], [3.4, 3.4, "h", .7, -1], [4.6, 3.6, "v", .6, 0], [4.8, 4.2, "h", .7, 1], [1, 7, "h", .9, -1]],
+    windows: [[.6, 0, "h", 1.8], [0, 4.2, "v", 2], [6.8, 1.2, "v", 1.4]],
+    furniture: [["bed", .3, .3, 1.6, 2], ["sofa", .2, 4.4, .8, 2], ["counter", 6.2, .6, .6, 3.6]]
+  },
+  "3 ROOM": {
+    rooms: [["Living / dining", 0, 1.2, 4.4, 5.6, "live"], ["Bedroom", 4.4, 0, 2.9, 3.4, "bed"], ["Master", 7.3, 0, 3.2, 3.4, "bed"],
+      ["", 4.4, 3.4, 3.8, .8, "open"], ["Kitchen", 4.4, 4.2, 2, 3.6, "wet"], ["Bath", 6.4, 4.2, 1.8, 2, "wet"], ["Bath", 8.2, 3.4, 1.8, 2, "wet"],
+      ["Yard", 6.4, 6.2, 1.8, 1.6, "wet"], ["HS", 0, 6.8, 1.6, 1.6, "wet"], ["", 1.6, 6.8, 2.8, 1, "open"], ["Ledge", 8.2, 5.4, 1.8, 1, "ledge"]],
+    doors: [[4.6, 3.4, "h", .8, -1], [7.4, 3.4, "h", .8, -1], [8.5, 3.4, "h", .7, 1], [6.7, 4.2, "h", .7, 1], [4.4, 4.4, "v", 1.2, 0],
+      [6.4, 6.4, "v", .7, 1], [1.6, 7, "v", .7, -1], [2.2, 7.8, "h", .9, -1]],
+    windows: [[0, 2.4, "v", 2.6], [.6, 1.2, "h", 2.6], [5, 0, "h", 1.6], [8, 0, "h", 1.8], [10.5, 1, "v", 1.6], [4.6, 7.8, "h", 1.2]],
+    furniture: [["sofa", .2, 2.2, .8, 2.2], ["table", 2.2, 4.4, 1.4, .9], ["bed", 4.9, .3, 1, 2], ["bed", 8, .3, 1.6, 2], ["counter", 4.4, 4.6, .6, 2.8]]
+  },
+  "4 ROOM": {
+    rooms: [["Master", 0, .4, 3.6, 4.6, "bed"], ["Bedroom", 3.6, 0, 3, 3.2, "bed"], ["Bedroom", 6.6, 0, 3, 3.2, "bed"],
+      ["", 3.6, 3.2, 6, 1, "open"], ["Bath", 3.6, 4.2, 1.6, 2, "wet"], ["Bath", 5.2, 4.2, 1.6, 2, "wet"], ["Dining", 6.8, 4.2, 2.8, 2, "open"],
+      ["Living", 9.6, .6, 3.6, 5.4, "open"], ["", 9.6, 6, 2, 1.6, "open"], ["HS", 11.6, 6, 1.6, 1.6, "wet"],
+      ["Yard", 3.2, 6.2, 2, 2.2, "wet"], ["Kitchen", 5.2, 6.2, 4.4, 2.2, "wet"], ["Ledge", .6, 5, 2.6, 1.2, "ledge"]],
+    doors: [[3.6, 3.3, "v", .8, -1], [5.6, 3.2, "h", .8, -1], [6.8, 3.2, "h", .8, -1], [3.6, 4.4, "v", .7, 1], [5.4, 4.2, "h", .7, 1],
+      [7, 6.2, "h", 1.6, 0], [5.2, 6.6, "v", .8, -1], [11.6, 6.3, "v", .8, 1], [10, 7.6, "h", 1, -1]],
+    windows: [[0, 1.4, "v", 2], [4.2, 0, "h", 1.8], [7.2, 0, "h", 1.8], [13.2, 1.4, "v", 3], [10.2, .6, "h", 2.4], [6, 8.4, "h", 2], [3.4, 8.4, "h", 1.4]],
+    furniture: [["bed", .3, 1.4, 2, 1.6], ["bed", 3.9, .3, 1, 2], ["bed", 8.3, .3, 1, 2], ["sofa", 12.2, 1.6, .8, 2.4], ["table", 7.4, 4.6, 1.6, .9], ["counter", 5.2, 7.8, 4.4, .6]]
+  },
+  "5 ROOM": {
+    rooms: [["Master", 0, .4, 3.6, 4.6, "bed"], ["Bedroom", 3.6, 0, 3, 3.2, "bed"], ["Bedroom", 6.6, 0, 3, 3.2, "bed"],
+      ["", 3.6, 3.2, 6, 1, "open"], ["Bath", 3.6, 4.2, 1.6, 2, "wet"], ["Bath", 5.2, 4.2, 1.6, 2, "wet"], ["Dining", 6.8, 4.2, 2.8, 2, "open"],
+      ["Living", 9.6, .6, 3.6, 5.4, "open"], ["Study", 13.2, .6, 2.2, 3, "open"], ["", 13.2, 3.6, 2.2, 2.4, "open"], ["", 9.6, 6, 4.2, 1.6, "open"], ["HS", 13.8, 6, 1.6, 1.6, "wet"],
+      ["Yard", 3.2, 6.2, 2, 2.2, "wet"], ["Kitchen", 5.2, 6.2, 4.4, 2.2, "wet"], ["Ledge", .6, 5, 2.6, 1.2, "ledge"]],
+    doors: [[3.6, 3.3, "v", .8, -1], [5.6, 3.2, "h", .8, -1], [6.8, 3.2, "h", .8, -1], [3.6, 4.4, "v", .7, 1], [5.4, 4.2, "h", .7, 1],
+      [7, 6.2, "h", 1.6, 0], [5.2, 6.6, "v", .8, -1], [13.8, 6.3, "v", .8, 1], [11, 7.6, "h", 1, -1]],
+    windows: [[0, 1.4, "v", 2], [4.2, 0, "h", 1.8], [7.2, 0, "h", 1.8], [15.4, 1.2, "v", 3.6], [10.2, .6, "h", 2.4], [13.6, .6, "h", 1.6], [6, 8.4, "h", 2], [3.4, 8.4, "h", 1.4]],
+    furniture: [["bed", .3, 1.4, 2, 1.6], ["bed", 3.9, .3, 1, 2], ["bed", 8.3, .3, 1, 2], ["sofa", 9.9, 3.6, 2.6, .8], ["table", 13.5, 1, 1.4, .7], ["table", 7.4, 4.6, 1.6, .9], ["counter", 5.2, 7.8, 4.4, .6]]
+  },
+  "EXECUTIVE": {
+    rooms: [["Balcony", 0, 0, 2.6, 1.6, "ledge"], ["Living / dining", 0, 1.6, 4.4, 8.2, "live"], ["Study", 4.4, 0, 2.8, 4, "bed"], ["Bedroom", 7.2, 0, 3, 4, "bed"],
+      ["Bedroom", 10.2, 0, 3, 4, "bed"], ["", 4.4, 4, 8.8, 1, "open"], ["Kitchen", 4.4, 5, 2.8, 4.8, "wet"], ["Bath", 7.2, 5, 1.6, 2, "wet"],
+      ["Bath", 8.8, 5, 1.6, 2, "wet"], ["Master", 10.4, 5, 3.2, 4.2, "bed"], ["Yard", 7.2, 7, 3.2, 1.6, "wet"], ["", 0, 9.8, 2.4, 1.2, "open"], ["HS", 2.4, 9.8, 1.4, 1.2, "wet"]],
+    doors: [[.4, 1.6, "h", 1.6, 0], [4.6, 4, "h", .8, -1], [7.4, 4, "h", .8, -1], [12.2, 4, "h", .8, -1], [7.4, 5, "h", .7, 1], [11, 5, "h", .8, 1],
+      [10.4, 5.4, "v", .7, -1], [4.4, 6, "v", 1.2, 0], [7.2, 7.6, "v", .8, 1], [2.4, 10, "v", .7, 1], [.6, 11, "h", 1, -1]],
+    windows: [[0, 3, "v", 4], [5, 0, "h", 1.6], [7.8, 0, "h", 1.8], [10.8, 0, "h", 1.8], [13.6, 6, "v", 2], [5, 9.8, "h", 1.6]],
+    furniture: [["sofa", .2, 3, .8, 2.4], ["table", 2, 7, 1.6, .9], ["table", 4.8, .4, 1.4, .7], ["bed", 7.6, .4, 1.6, 2], ["bed", 11.4, .4, 1, 2], ["bed", 11.2, 6.6, 1.6, 2], ["counter", 4.4, 5.4, .6, 4]]
+  }
+};
+PLANS["1 ROOM"] = {
+  rooms: [["Living / bed", 0, 0, 4.4, 4.8, "live"], ["Bath", 4.4, 0, 1.6, 2, "wet"], ["Kitchen", 4.4, 2, 2.4, 2.8, "wet"], ["Yard", 4.4, 4.8, 1.6, 1.2, "wet"]],
+  doors: [[4.4, .3, "v", .7, 1], [4.4, 2.4, "v", 1.2, 0], [4.6, 4.8, "h", .7, 1], [1, 4.8, "h", .9, -1]],
+  windows: [[.8, 0, "h", 2], [0, 1.4, "v", 2], [6.8, 2.6, "v", 1.4]],
+  furniture: [["bed", .3, .3, 1.6, 2], ["sofa", .2, 3, 2, .8], ["counter", 6.2, 2, .6, 2.8]]
+};
+PLANS["MULTI-GENERATION"] = {...PLANS.EXECUTIVE, rooms: PLANS.EXECUTIVE.rooms.map(r => r[0] === "Study" ? ["Bedroom", ...r.slice(1)] : r)};
+
+function planSvg(f){
+  const P = PLANS[f.type] || PLANS["4 ROOM"], S = 10;
+  const inside = P.rooms.filter(r => r[5] !== "ledge");
+  const k = Math.sqrt(f.area / inside.reduce((a, r) => a + r[3] * r[4], 0)) * S;   // template metres -> SVG units
+  const xs = P.rooms.flatMap(r => [r[1] + r[3]]), ys = P.rooms.flatMap(r => [r[2] + r[4]]);
+  const right = Math.max(...xs) * k, bottom = Math.max(...ys) * k;
+  const M = Math.max(16, Math.ceil(Math.max(right, bottom) / S) + 1), G = M * S;
+  const ox = Math.round((G - right) / 2 / S) * S, oy = Math.round((G - bottom) / 2 / S) * S;   // centre on whole metres
+  const X = v => (ox + v * k).toFixed(1), Y = v => (oy + v * k).toFixed(1), L = v => (v * k).toFixed(1);
   let g = "";
-  for (let i = 0; i <= 16; i++){ const c = i % 5 === 0 ? "g5" : "g";
-    g += `<line class="${c}" x1="${i*S}" y1="0" x2="${i*S}" y2="${H}"/><line class="${c}" x1="0" y1="${i*S}" x2="${W}" y2="${i*S}"/>`; }
-  const box = a => { const w = Math.sqrt(a * 1.3), h = a / w; return {w: w * S, h: h * S}; };
-  const ref = box(93), f = box(area);
-  g += `<rect class="ref" x="0" y="${H - ref.h}" width="${ref.w}" height="${ref.h}"/>`;
-  g += `<rect class="flat" x="0" y="${H - f.h}" width="${f.w}" height="${f.h}"/>`;
-  g += `<text class="lbl" x="${f.w / 2}" y="${H - f.h / 2}">${Math.round(area)} m²</text>`;
-  g += `<text class="dim" x="${W / 2}" y="${H + 9}">16 m</text>`;
-  const svg = $("plan"); svg.innerHTML = g;
-  svg.setAttribute("aria-label", `Floor plan outline, ${Math.round(area)} square metres, beside a typical 93 square metre 4-room flat`);
+  for (let i = 0; i <= M; i++){ const c = i % 5 === 0 ? "g5" : "g";
+    g += `<line class="${c}" x1="${i*S}" y1="0" x2="${i*S}" y2="${G}"/><line class="${c}" x1="0" y1="${i*S}" x2="${G}" y2="${i*S}"/>`; }
+
+  // Floors.
+  for (const [, x, y, w, h, kind] of P.rooms) g += `<rect class="floor ${kind}" x="${X(x)}" y="${Y(y)}" width="${L(w)}" height="${L(h)}"/>`;
+
+  // Walls: rasterise the rooms on a 10 cm grid, then draw a wall wherever two cells belong to different
+  // rooms (thin) or a room meets the outside (thick). Open spaces have no walls between each other.
+  const D = 10, rooms = P.rooms.map((r, i) => ({i, x: Math.round(r[1] * D), y: Math.round(r[2] * D), w: Math.round(r[3] * D), h: Math.round(r[4] * D), open: r[5] === "open" || r[5] === "live", out: r[5] === "ledge"}));
+  const W = Math.max(...rooms.map(r => r.x + r.w)), H = Math.max(...rooms.map(r => r.y + r.h));
+  const cell = new Int16Array(W * H).fill(-1);
+  for (const r of rooms) if (!r.out) for (let yy = r.y; yy < r.y + r.h; yy++) for (let xx = r.x; xx < r.x + r.w; xx++) cell[yy * W + xx] = r.i;
+  const at = (xx, yy) => xx < 0 || yy < 0 || xx >= W || yy >= H ? -1 : cell[yy * W + xx];
+  const kindOf = (a, b) => a === b ? 0 : a < 0 || b < 0 ? 2 : rooms[a].open && rooms[b].open ? 0 : 1;
+  const segs = {1: [], 2: []};
+  for (let yy = 0; yy <= H; yy++){ let run = 0, start = 0;          // horizontal walls along y = yy
+    for (let xx = 0; xx <= W; xx++){ const t = xx < W ? kindOf(at(xx, yy - 1), at(xx, yy)) : 0;
+      if (t !== run){ if (run) segs[run].push(`M${(ox + start / D * k).toFixed(1)} ${(oy + yy / D * k).toFixed(1)}H${(ox + xx / D * k).toFixed(1)}`); run = t; start = xx; } } }
+  for (let xx = 0; xx <= W; xx++){ let run = 0, start = 0;          // vertical walls along x = xx
+    for (let yy = 0; yy <= H; yy++){ const t = yy < H ? kindOf(at(xx - 1, yy), at(xx, yy)) : 0;
+      if (t !== run){ if (run) segs[run].push(`M${(ox + xx / D * k).toFixed(1)} ${(oy + start / D * k).toFixed(1)}V${(oy + yy / D * k).toFixed(1)}`); run = t; start = yy; } } }
+  for (const [, x, y, w, h, kind] of P.rooms) if (kind === "ledge") g += `<rect class="ledge" x="${X(x)}" y="${Y(y)}" width="${L(w)}" height="${L(h)}"/>`;
+  // Door openings are cut out of the walls with a mask, so the floor shows through whatever its colour.
+  const gaps = P.doors.map(([x, y, o, w]) => `M${X(x)} ${Y(y)}L${o === "h" ? X(x + w) : X(x)} ${o === "h" ? Y(y) : Y(y + w)}`).join("");
+  g += `<mask id="planGaps" maskUnits="userSpaceOnUse" x="-10" y="-10" width="${G + 20}" height="${G + 20}"><rect x="-10" y="-10" width="${G + 20}" height="${G + 20}" fill="#fff"/><path d="${gaps}" stroke="#000" stroke-width="3.4"/></mask>`;
+  g += `<g mask="url(#planGaps)"><path class="wall-in" d="${segs[1].join("")}"/><path class="wall-out" d="${segs[2].join("")}"/></g>`;
+
+  // Windows: a pale break in the outside wall with the glazing line through it.
+  for (const [x, y, o, len] of P.windows){
+    const [x2, y2] = o === "h" ? [x + len, y] : [x, y + len];
+    g += `<path class="win" d="M${X(x)} ${Y(y)}L${X(x2)} ${Y(y2)}"/><path class="glass" d="M${X(x)} ${Y(y)}L${X(x2)} ${Y(y2)}"/>`;
+  }
+  // Doors: clear the wall, then draw the leaf and its swing.
+  for (const [x, y, o, w, s] of P.doors){
+    const [x2, y2] = o === "h" ? [x + w, y] : [x, y + w];
+    if (!s) continue;
+    const [lx, ly] = o === "h" ? [x, y + s * w] : [x + s * w, y];
+    const sweep = (o === "h") === (s > 0) ? 1 : 0;
+    g += `<path class="door" d="M${X(x)} ${Y(y)}L${X(lx)} ${Y(ly)}M${X(lx)} ${Y(ly)}A${L(w)} ${L(w)} 0 0 ${sweep} ${X(x2)} ${Y(y2)}"/>`;
+  }
+  // Furniture, for a sense of scale.
+  for (const [t, x, y, w, h] of P.furniture){
+    g += `<rect class="furn" x="${X(x)}" y="${Y(y)}" width="${L(w)}" height="${L(h)}" rx="${t === "table" ? 1.5 : .6}"/>`;
+    if (t === "bed"){ const pw = Math.min(w, h) * .28; g += w > h
+      ? `<path class="furn-line" d="M${X(x + pw)} ${Y(y)}V${Y(y + h)}"/>` : `<path class="furn-line" d="M${X(x)} ${Y(y + pw)}H${X(x + w)}"/>`; }
+    if (t === "sofa"){ const b = Math.min(w, h) * .3; g += w > h
+      ? `<path class="furn-line" d="M${X(x)} ${Y(y + h - b)}H${X(x + w)}"/>` : `<path class="furn-line" d="M${X(x + w - b)} ${Y(y)}V${Y(y + h)}"/>`; }
+  }
+  // Labels, where they fit. Household shelters only became standard in the late 1990s.
+  for (const [n, x, y, w, h] of P.rooms){
+    const label = n === "HS" && f.leaseStart < 1997 ? "Store" : n;
+    if (!label || w * k < label.length * 2.1 + 2 || h * k < 8) continue;
+    g += `<text class="room-lbl" x="${X(x + w / 2)}" y="${Y(y + h / 2)}">${label}</text>`;
+  }
+  g += `<text class="dim" x="${G / 2}" y="${G + 9}">${M} m</text>`;
+  const svg = $("plan");
+  svg.setAttribute("viewBox", `-6 -6 ${G + 12} ${G + 18}`);
+  svg.innerHTML = g;
+  const beds = P.rooms.filter(r => /^(Master|Bedroom)/.test(r[0])).length;
+  svg.setAttribute("aria-label", `Typical ${typeLabel(f.type)} floor plan scaled to ${Math.round(f.area)} square metres, with ${beds ? `${beds} bedroom${beds === 1 ? "" : "s"}, living and dining` : "a combined living and sleeping area"}, kitchen, service yard and bathrooms`);
+  $("planCap").textContent = `Typical ${typeLabel(f.type)} layout, scaled to this flat's ${Math.round(f.area)} m² on a 1 m grid. Not this unit's actual plan.`;
+}
+
+// Small drawn icons, one stroke weight, for the nearby list.
+const ICONS = {
+  mrt: '<rect x="5" y="2.5" width="10" height="12" rx="2.5"/><path d="M5 9h10M7.5 12h.01M12.5 12h.01M7.5 14.5 5.5 17.5M12.5 14.5l2 3"/>',
+  school: '<path d="M2 7.5 10 4l8 3.5-8 3.5z"/><path d="M5.5 9.5v4c0 1.4 2 2.5 4.5 2.5s4.5-1.1 4.5-2.5v-4M18 7.5v5"/>',
+  mall: '<path d="M4 7h12l-1 10.5H5z"/><path d="M7.5 9.5V6a2.5 2.5 0 0 1 5 0v3.5"/>',
+  hawker: '<path d="M3 10h14a7 6 0 0 1-14 0z"/><path d="M7.5 7c0-1.5 1.5-1.5 1.5-3M11.5 7c0-1.5 1.5-1.5 1.5-3"/>'
+};
+const distText = m => m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`;
+function renderNearby(hit){
+  const F = places.facilities, item = (icon, name, dist, sub) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true">${ICONS[icon]}</svg>`;
+    const body = document.createElement("span"); body.className = "near-body";
+    body.append(Object.assign(document.createElement("b"), {textContent: name}));
+    if (sub) body.append(Object.assign(document.createElement("small"), {textContent: sub}));
+    li.append(body, Object.assign(document.createElement("span"), {className: "near-dist", textContent: dist}));
+    return li;
+  };
+  const n = hit[14], school = F.school[hit[12]].replace(/ Primary School$/i, " Primary");
+  $("nearList").replaceChildren(
+    item("mrt", F.mrt[hit[6]], distText(hit[7])),
+    item("school", school, distText(hit[13]), n ? `${n} primary school${n === 1 ? "" : "s"} within 1 km` : "No primary school within 1 km"),
+    item("mall", F.mall[hit[8]], distText(hit[9])),
+    item("hawker", F.hawker[hit[10]], distText(hit[11])));
+  $("nearby").hidden = false;
 }
 
 function renderPlace(f){
-  $("districtPill").hidden = $("blockRow").hidden = true;
+  $("districtPill").hidden = $("blockRow").hidden = $("nearby").hidden = true;
   $("where").hidden = true;
   if (!places) return;
   const hit = places.addr[`${f.block}|${f.street}`];
@@ -176,6 +326,7 @@ function renderPlace(f){
     pill.title = `Postal district D${String(d).padStart(2, "0")}`;
     pill.hidden = false;
   }
+  if (places.facilities && hit.length >= 15) renderNearby(hit);
   if (hit[4]){
     $("blockFacts").textContent = `Built ${hit[4]}` + (hit[5] ? `, ${hit[5]} storeys` : "");
     $("blockRow").hidden = false;
@@ -196,7 +347,7 @@ function showRound(){
   $("area").textContent = `${Math.round(f.area)} m² (${Math.round(f.area * 10.764).toLocaleString("en-SG")} sq ft)`;
   $("model").textContent = f.model;
   $("lease").textContent = leaveText(f.remaining, f.leaseStart);
-  planSvg(f.area);
+  planSvg(f);
   renderPlace(f);
   $("guess").hidden = false; $("reveal").hidden = true; $("comps").hidden = true;
   setGuess(game.lastGuess || 600_000);

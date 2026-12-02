@@ -46,8 +46,14 @@
     <div class="body">
       <figure class="plan">
         <svg id="plan" viewBox="-6 -6 172 178" role="img"></svg>
-        <figcaption>Drawn to scale on a 1 m grid. Dashed outline: a typical 4-room flat, 93 m².</figcaption>
+        <figcaption id="planCap"></figcaption>
       </figure>
+
+      <section class="nearby" id="nearby" aria-labelledby="nearTitle" hidden>
+        <h2 id="nearTitle">Nearby</h2>
+        <ul id="nearList"></ul>
+        <p class="near-note">Straight-line distance from the block.</p>
+      </section>
 
       <div class="facts">
         <table class="spec">
@@ -119,7 +125,7 @@
 
 <footer class="foot">
   <div class="foot-in">
-    <p>Every flat is a real sale from HDB's resale price records on <a href="https://data.gov.sg/datasets/d_8b84c4ee58e3cfc0ece0d773c8ca6abc/view">data.gov.sg</a>. Block locations, postal codes and the map come from data.gov.sg's <a href="https://data.gov.sg/datasets/d_16b157c52ed637edd6ba1232e026258d/view">HDB Existing Building</a>, <a href="https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view">HDB Property Information</a> and <a href="https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view">Master Plan 2019 Planning Area Boundary</a> datasets. Mature and non-mature estates use HDB's town classification from before its 2024 Standard, Plus and Prime model. <span id="dataNote"></span></p>
+    <p>Every flat is a real sale from HDB's resale price records on <a href="https://data.gov.sg/datasets/d_8b84c4ee58e3cfc0ece0d773c8ca6abc/view">data.gov.sg</a>. Block locations, postal codes and the map come from data.gov.sg's <a href="https://data.gov.sg/datasets/d_16b157c52ed637edd6ba1232e026258d/view">HDB Existing Building</a>, <a href="https://data.gov.sg/datasets/d_17f5382f26140b1fdae0ba2ef6239d2f/view">HDB Property Information</a> and <a href="https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view">Master Plan 2019 Planning Area Boundary</a> datasets. Nearby MRT and LRT stations, schools, malls and hawker centres are from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (ODbL). Mature and non-mature estates use HDB's town classification from before its 2024 Standard, Plus and Prime model. <span id="dataNote"></span></p>
     <p>A game, not a valuation. <a href="https://github.com/Weichao-li/guess-the-hdb-price">Source on GitHub</a>.</p>
   </div>
 </footer>
